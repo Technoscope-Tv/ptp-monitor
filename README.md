@@ -21,6 +21,7 @@ Ağdaki PTP (IEEE 1588) trafiğini dinler: hangi cihaz grandmaster, kaç master 
 - **Uyarılar:** birden fazla grandmaster, susan master, holdover / serbest çalışma, seyrek Sync, 1970 tabanlı PTP zamanı, birden fazla domain.
 - **Dante ile birlikte:** "Dante Controller açık" kutusu portları paylaşımlı açar; port meşgulse portu kullanan program adıyla gösterilir.
 - **PTP Master (simülatör):** test ve lab için bilgisayarı geçici PTPv2 grandmaster yapar (AES67 / ST 2059-2 / varsayılan profil). Varsayılan P1 250 / class 248; daha iyi bir master görülürse kendiliğinden pasife geçer.
+- **Kayıt:** seçilen süre boyunca (ör. 15 dakika, 1 saat, bütün gece) olaylar, uyarılar ve grandmaster özeti **Excel** ve / veya **.log** dosyasına kaydedilir
 - **Excel'e aktarma**, olay günlüğü, **kullanım kılavuzu** (**?** ya da **F1**, internetsiz) · [Türkçe](kilavuz/tr.md) · [English](kilavuz/en.md) · [Deutsch](kilavuz/de.md)
 - **Türkçe, English, Deutsch** · koyu / açık tema
 
@@ -46,6 +47,7 @@ Listens to the PTP (IEEE 1588) traffic on the network: which device is grandmast
 - **Warnings:** multiple grandmasters, silent master, holdover / free-running, sparse Sync, 1970-based PTP time, several domains
 - **Works with Dante:** the "Dante Controller running" box opens the ports shared; if a port is busy, the program holding it is named
 - **PTP master (simulator)** for tests and labs: temporary PTPv2 grandmaster (AES67 / ST 2059-2 / default). Default P1 250 / class 248; goes passive automatically when a better master appears
+- **Logging:** events, warnings and a grandmaster summary for a chosen time (e.g. 15 minutes, 1 hour, overnight) to **Excel** and / or a **.log** file
 - **Export to Excel**, event log, **user manual** (**?** or **F1**, offline) · [English](kilavuz/en.md)
 - **Türkçe, English, Deutsch** · dark / light theme
 
@@ -66,6 +68,7 @@ Hört den PTP-Verkehr (IEEE 1588) im Netz mit: welches Gerät Grandmaster ist, w
 - **Warnungen:** mehrere Grandmaster, stummer Master, Holdover / freilaufend, zu seltene Sync, PTP-Zeit ab 1970, mehrere Domains
 - **Neben Dante:** Das Kästchen „Dante Controller läuft“ öffnet die Ports geteilt; ist ein Port belegt, wird das belegende Programm genannt
 - **PTP-Master (Simulator)** für Tests und Labor: vorübergehender PTPv2-Grandmaster (AES67 / ST 2059-2 / Standard). Standard P1 250 / Class 248; wird automatisch passiv, wenn ein besserer Master erscheint
+- **Protokoll:** Ereignisse, Warnungen und Grandmaster-Übersicht für eine gewählte Zeit (z. B. 15 Minuten, 1 Stunde, über Nacht) als **Excel** und / oder **.log**
 - **Excel-Export**, Ereignisprotokoll, **Handbuch** (**?** oder **F1**, offline) · [Deutsch](kilavuz/de.md)
 - **Türkçe, English, Deutsch** · dunkles / helles Design
 

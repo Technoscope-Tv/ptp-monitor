@@ -66,6 +66,30 @@ Das wahrscheinliche Profil ergibt sich aus Domain und Nachrichtenintervallen: Do
 - **PTP-Zeit 1970:** Grandmaster nicht an Echtzeit gebunden. Für Sync kein Problem; für Zeitstempel GM an GPS/NTP anbinden.
 - **Mehrere Domains / PTPv1 + PTPv2:** zur Information; mit Dante-AES67-Modus erscheinen beide.
 
+## Protokoll (Langzeitüberwachung) {#kayit}
+
+Überwacht das Netz für eine gewählte Zeit und speichert das Ergebnis: z. B. 15 Minuten, 1 Stunde oder über Nacht.
+
+1. **● Protokoll…** klicken.
+2. **Dauer** (5 Minuten – 24 Stunden oder **Bis ich stoppe**), **Übersichtsintervall** (jede Sekunde – jede Minute), **Dateityp** und **Ordner** wählen.
+3. **● Protokoll starten** klicken. Ist das Mithören aus, startet es zuerst.
+
+- Während der Aufzeichnung zeigt die Schaltfläche die Zeit (**■ 12:08**), die untere Zeile Zeit und Ordner. Ein Klick beendet das Protokoll vorzeitig.
+- Nach Ablauf endet das Protokoll, **das Mithören läuft weiter**. Mithören stoppen oder Programm schließen beendet das Protokoll ebenfalls und schreibt die Dateien.
+- **Text (.log):** wird laufend geschrieben; bei einem unerwarteten Ende bleibt das Protokoll bis dahin erhalten. Jede Zeile hat Datum-Zeit, Art (EREIGNIS, ACHTUNG, PROBLEM, BEENDET, ÜBERSICHT) und Text. Am Ende steht eine Übersicht pro Domain.
+- **Excel (.xlsx):** wird am Ende geschrieben, vier Blätter:
+
+| Blatt | Inhalt |
+|---|---|
+| Übersicht | Beginn / Ende, Nachrichten gesamt, Anzahl Warnungen; pro Domain gesehene Grandmaster, Zeit ohne Master und mit Konflikt, Sync/s min / Mittel / max, maximaler Jitter |
+| Zeitverlauf | Im gewählten Intervall pro Domain: Grandmaster, P1/P2, Class, Sync/s, Announce/s, Abweichung, Jitter, Master und Clients, Status (Problemzeilen farbig) |
+| Ereignisse | Ereignisprotokoll, Beginn und Ende der Warnungen |
+| Geräte | Alle während des Protokolls gesehenen PTP-Geräte, zuerst / zuletzt gesehen und Nachrichtenzahlen |
+
+- Ändern sich nur Zahlen in einer Warnung (z. B. Sync-Rate), zählt sie als eine Warnung; nur Beginn und Ende werden geschrieben.
+- Standardordner: **Dokumente\Technoscope\PTP-Protokolle**. Der Dateiname enthält die Startzeit (z. B. `PTP_Protokoll_2026-12-14_101500.xlsx`).
+- Bei langen Protokollen (Stunden) ein Intervall von 10 s oder mehr wählen, damit die Excel-Datei klein bleibt.
+
 ## Master-Modus (Simulator) {#master}
 
 Macht den Computer vorübergehend zum PTPv2-Grandmaster, wenn vor Ort noch keiner vorhanden ist: sendet Announce, Sync und Follow_Up und beantwortet Delay_Req mit Delay_Resp.

@@ -66,6 +66,30 @@ The likely profile is guessed from domain and message intervals: domain 127 + 4 
 - **PTP time 1970:** the grandmaster is not tied to real time. Fine for sync; connect the GM to GPS/NTP for timestamps.
 - **Several domains / PTPv1 + PTPv2:** for information; with Dante AES67 mode both appear.
 
+## Logging (long-term monitoring) {#kayit}
+
+Watches the network for a set time and saves the result to files: e.g. 15 minutes, 1 hour or overnight.
+
+1. Click **● Log…**.
+2. Choose the **duration** (5 minutes – 24 hours or **Until I stop it**), the **summary interval** (every 1 s – every minute), the **file type** and the **folder**.
+3. Click **● Start log**. If listening is off, it starts first.
+
+- While logging, the button shows the elapsed time (**■ 12:08**) and the bottom line shows time and folder. Click the button to end the log early.
+- When the time is up the log ends and **listening continues**. Stopping listening or closing the program also ends the log and writes the files.
+- **Text (.log):** written live, so the log up to that moment survives an unexpected exit. Each line has date-time, type (EVENT, WARNING, PROBLEM, CLEARED, SUMMARY) and text. A summary per domain is at the end.
+- **Excel (.xlsx):** written when the log ends, four sheets:
+
+| Sheet | Content |
+|---|---|
+| Summary | Start / end, total messages, warning counts; per domain the grandmasters seen, time without a master and in conflict, Sync/s min / average / max, maximum jitter |
+| Timeline | At the chosen interval for each domain: grandmaster, P1/P2, class, Sync/s, Announce/s, offset, jitter, masters and clients, status (problem rows coloured) |
+| Events | Event log, when warnings started and cleared |
+| Devices | All PTP devices seen during the log, first / last seen and message counts |
+
+- A warning whose numbers change (e.g. Sync rate) counts as one warning; only its start and end are written.
+- Default folder: **Documents\Technoscope\PTP Logs**. The file name contains the start time (e.g. `PTP_log_2026-12-14_101500.xlsx`).
+- For long logs (hours) choose an interval of 10 s or more to keep the Excel file small.
+
 ## Master (simulator) mode {#master}
 
 Turns the computer into a temporary PTPv2 grandmaster when there is no grandmaster on site yet: it sends Announce, Sync and Follow_Up and answers Delay_Req with Delay_Resp.

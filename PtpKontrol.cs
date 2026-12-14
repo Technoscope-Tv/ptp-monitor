@@ -26,8 +26,8 @@ using System.Windows.Forms;
 [assembly: AssemblyCompany("Kamil Özgen · Technoscope")]
 [assembly: AssemblyCopyright("© 2026 Kamil Özgen · Technoscope")]
 [assembly: AssemblyDescription("PTP (IEEE 1588) izleme aracı: ST 2110, AES67, Dante")]
-[assembly: AssemblyVersion("1.3.0.0")]
-[assembly: AssemblyFileVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyFileVersion("1.4.0.0")]
 
 namespace Technoscope
 {
@@ -188,7 +188,23 @@ namespace Technoscope
     }
 
 
-    // Basit .xlsx yazıcı (ek kütüphane gerektirmez)
+    // Basit .xlsx yazıcı (ek kütüphane gerektirmez), bir ya da birden fazla sayfa
+    class ExcelSayfa
+    {
+        public string Ad;
+        public List<string[]> Satirlar = new List<string[]>();
+        public List<int[]> Stiller = new List<int[]>();
+        public double[] Genislik;
+        public int BaslikSatiri = 2;
+        // Stil: 0 normal, 1 başlık, 2 sütun başlığı, 3 kırmızı, 4 yeşil, 5 kalın, 6 mavi, 7 sarı
+        public void Ekle(int stil, params string[] hucreler)
+        {
+            var s = new string[Genislik.Length];
+            for (int i = 0; i < s.Length; i++) s[i] = i < hucreler.Length ? hucreler[i] ?? "" : "";
+            Satirlar.Add(s); Stiller.Add(Enumerable.Repeat(stil, s.Length).ToArray());
+        }
+    }
+
     static class Excel
     {
         static string Xml(string s)
@@ -196,34 +212,62 @@ namespace Technoscope
             return System.Security.SecurityElement.Escape(s ?? "");
         }
 
+        // 0 → A, 25 → Z, 26 → AA
+        public static string Sutun(int i)
+        {
+            string s = "";
+            for (i++; i > 0; i = (i - 1) / 26) s = (char)('A' + (i - 1) % 26) + s;
+            return s;
+        }
+
         public static void XlsxYaz(string yol, List<string[]> satirlar, List<int[]> stiller, double[] genislik, int baslikSatiri, string sayfa)
         {
-            string harf = "ABCDEFGHIJ";
-            string son = harf[genislik.Length - 1].ToString();
+            XlsxYaz(yol, new List<ExcelSayfa> { new ExcelSayfa { Ad = sayfa, Satirlar = satirlar, Stiller = stiller, Genislik = genislik, BaslikSatiri = baslikSatiri } });
+        }
+
+        static string SayfaXml(ExcelSayfa p)
+        {
+            string son = Sutun(p.Genislik.Length - 1);
+            int n = Math.Max(p.Satirlar.Count, p.BaslikSatiri);
             var sh = new StringBuilder();
             sh.Append("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>");
             sh.Append("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">");
-            sh.Append("<sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"" + baslikSatiri + "\" topLeftCell=\"A" + (baslikSatiri + 1) + "\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView></sheetViews>");
+            if (p.BaslikSatiri > 0)
+                sh.Append("<sheetViews><sheetView workbookViewId=\"0\"><pane ySplit=\"" + p.BaslikSatiri + "\" topLeftCell=\"A" + (p.BaslikSatiri + 1) + "\" activePane=\"bottomLeft\" state=\"frozen\"/></sheetView></sheetViews>");
             sh.Append("<cols>");
-            for (int i = 0; i < genislik.Length; i++)
-                sh.Append("<col min=\"" + (i + 1) + "\" max=\"" + (i + 1) + "\" width=\"" + genislik[i].ToString(System.Globalization.CultureInfo.InvariantCulture) + "\" customWidth=\"1\"/>");
+            for (int i = 0; i < p.Genislik.Length; i++)
+                sh.Append("<col min=\"" + (i + 1) + "\" max=\"" + (i + 1) + "\" width=\"" + p.Genislik[i].ToString(System.Globalization.CultureInfo.InvariantCulture) + "\" customWidth=\"1\"/>");
             sh.Append("</cols><sheetData>");
-            for (int r = 0; r < satirlar.Count; r++)
+            for (int r = 0; r < p.Satirlar.Count; r++)
             {
                 sh.Append("<row r=\"" + (r + 1) + "\"" + (r == 0 ? " ht=\"22\" customHeight=\"1\"" : "") + ">");
-                for (int c = 0; c < satirlar[r].Length; c++)
+                for (int c = 0; c < p.Satirlar[r].Length; c++)
                 {
-                    string adr = harf[c].ToString() + (r + 1);
-                    sh.Append("<c r=\"" + adr + "\" s=\"" + stiller[r][c] + "\" t=\"inlineStr\"><is><t xml:space=\"preserve\">" + Xml(satirlar[r][c]) + "</t></is></c>");
+                    string adr = Sutun(c) + (r + 1);
+                    int st = r < p.Stiller.Count && c < p.Stiller[r].Length ? p.Stiller[r][c] : 0;
+                    sh.Append("<c r=\"" + adr + "\" s=\"" + st + "\" t=\"inlineStr\"><is><t xml:space=\"preserve\">" + Xml(p.Satirlar[r][c]) + "</t></is></c>");
                 }
                 sh.Append("</row>");
             }
             sh.Append("</sheetData>");
-            sh.Append("<autoFilter ref=\"A" + baslikSatiri + ":" + son + satirlar.Count + "\"/>");
+            if (p.BaslikSatiri > 0) sh.Append("<autoFilter ref=\"A" + p.BaslikSatiri + ":" + son + n + "\"/>");
             sh.Append("<pageMargins left=\"0.5\" right=\"0.5\" top=\"0.6\" bottom=\"0.6\" header=\"0.3\" footer=\"0.3\"/>");
             sh.Append("<pageSetup orientation=\"landscape\" fitToWidth=\"1\" fitToHeight=\"0\"/>");
             sh.Append("</worksheet>");
+            return sh.ToString();
+        }
 
+        static string SayfaAdi(string ad, HashSet<string> kullanilan)
+        {
+            string s = Regex.Replace(ad ?? "Sayfa", @"[\[\]\*\?/\\:]", "-");
+            if (s.Length > 31) s = s.Substring(0, 31);
+            string a = s; int k = 2;
+            while (!kullanilan.Add(a.ToLowerInvariant())) a = (s.Length > 28 ? s.Substring(0, 28) : s) + " " + k++;
+            return a;
+        }
+
+        public static void XlsxYaz(string yol, List<ExcelSayfa> sayfalar)
+        {
             string stil =
 "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
 "<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">" +
@@ -233,18 +277,19 @@ namespace Technoscope
 "<font><b/><sz val=\"11\"/><color rgb=\"FFFFFFFF\"/><name val=\"Calibri\"/><family val=\"2\"/></font>" +
 "<font><b/><sz val=\"11\"/><name val=\"Calibri\"/><family val=\"2\"/></font>" +
 "</fonts>" +
-"<fills count=\"6\">" +
+"<fills count=\"7\">" +
 "<fill><patternFill patternType=\"none\"/></fill>" +
 "<fill><patternFill patternType=\"gray125\"/></fill>" +
 "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF1F4E79\"/><bgColor indexed=\"64\"/></patternFill></fill>" +
 "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFADBD8\"/><bgColor indexed=\"64\"/></patternFill></fill>" +
 "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFE2F0D9\"/><bgColor indexed=\"64\"/></patternFill></fill>" +
 "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFDDEBF7\"/><bgColor indexed=\"64\"/></patternFill></fill>" +
+"<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FFFFF2CC\"/><bgColor indexed=\"64\"/></patternFill></fill>" +
 "</fills>" +
 "<borders count=\"2\"><border><left/><right/><top/><bottom/><diagonal/></border>" +
 "<border><left style=\"thin\"><color rgb=\"FFD0D0D0\"/></left><right style=\"thin\"><color rgb=\"FFD0D0D0\"/></right><top style=\"thin\"><color rgb=\"FFD0D0D0\"/></top><bottom style=\"thin\"><color rgb=\"FFD0D0D0\"/></bottom><diagonal/></border></borders>" +
 "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>" +
-"<cellXfs count=\"7\">" +
+"<cellXfs count=\"8\">" +
 "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>" +
 "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/>" +
 "<xf numFmtId=\"0\" fontId=\"2\" fillId=\"2\" borderId=\"1\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\"/>" +
@@ -252,39 +297,54 @@ namespace Technoscope
 "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"4\" borderId=\"1\" xfId=\"0\" applyFill=\"1\" applyBorder=\"1\"/>" +
 "<xf numFmtId=\"0\" fontId=\"3\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\"/>" +
 "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"5\" borderId=\"1\" xfId=\"0\" applyFill=\"1\" applyBorder=\"1\"/>" +
+"<xf numFmtId=\"0\" fontId=\"0\" fillId=\"6\" borderId=\"1\" xfId=\"0\" applyFill=\"1\" applyBorder=\"1\"/>" +
 "</cellXfs>" +
 "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>" +
 "</styleSheet>";
 
-            string tipler =
+            var tipler = new StringBuilder(
 "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
 "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">" +
 "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>" +
 "<Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
 "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>" +
-"<Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>" +
-"<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>" +
-"</Types>";
+"<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>");
+            for (int i = 0; i < sayfalar.Count; i++)
+                tipler.Append("<Override PartName=\"/xl/worksheets/sheet" + (i + 1) + ".xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>");
+            tipler.Append("</Types>");
             string kokRels =
 "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
 "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
 "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/>" +
 "</Relationships>";
-            string kitap =
+            var kitap = new StringBuilder(
 "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
-"<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">" +
-"<sheets><sheet name=\"" + Xml(sayfa) + "\" sheetId=\"1\" r:id=\"rId1\"/></sheets>" +
-"<definedNames><definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"0\" hidden=\"1\">'" + Xml(sayfa) + "'!$A$" + baslikSatiri + ":$" + son + "$" + satirlar.Count + "</definedName></definedNames>" +
-"</workbook>";
-            string kitapRels =
+"<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets>");
+            var adlar = new List<string>(); var kullanilan = new HashSet<string>();
+            for (int i = 0; i < sayfalar.Count; i++)
+            {
+                adlar.Add(SayfaAdi(sayfalar[i].Ad, kullanilan));
+                kitap.Append("<sheet name=\"" + Xml(adlar[i]) + "\" sheetId=\"" + (i + 1) + "\" r:id=\"rId" + (i + 1) + "\"/>");
+            }
+            kitap.Append("</sheets><definedNames>");
+            for (int i = 0; i < sayfalar.Count; i++)
+            {
+                var p = sayfalar[i];
+                if (p.BaslikSatiri <= 0) continue;
+                kitap.Append("<definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"" + i + "\" hidden=\"1\">'" + Xml(adlar[i].Replace("'", "''")) + "'!$A$" + p.BaslikSatiri + ":$" + Sutun(p.Genislik.Length - 1) + "$" + Math.Max(p.Satirlar.Count, p.BaslikSatiri) + "</definedName>");
+            }
+            kitap.Append("</definedNames></workbook>");
+            var kitapRels = new StringBuilder(
 "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
-"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" +
-"<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/>" +
-"<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>" +
-"</Relationships>";
+"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
+            for (int i = 0; i < sayfalar.Count; i++)
+                kitapRels.Append("<Relationship Id=\"rId" + (i + 1) + "\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet" + (i + 1) + ".xml\"/>");
+            kitapRels.Append("<Relationship Id=\"rId" + (sayfalar.Count + 1) + "\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>");
+            kitapRels.Append("</Relationships>");
 
-            if (File.Exists(yol)) File.Delete(yol);
-            using (var fs = new FileStream(yol, FileMode.Create))
+            string gecici = yol + ".yaziliyor";
+            if (File.Exists(gecici)) File.Delete(gecici);
+            using (var fs = new FileStream(gecici, FileMode.Create))
             using (var zip = new ZipArchive(fs, ZipArchiveMode.Create))
             {
                 Action<string, string> ekle = (ad, icerik) =>
@@ -292,15 +352,16 @@ namespace Technoscope
                     var e = zip.CreateEntry(ad, CompressionLevel.Optimal);
                     using (var w = new StreamWriter(e.Open(), new UTF8Encoding(false))) w.Write(icerik);
                 };
-                ekle("[Content_Types].xml", tipler);
+                ekle("[Content_Types].xml", tipler.ToString());
                 ekle("_rels/.rels", kokRels);
-                ekle("xl/workbook.xml", kitap);
-                ekle("xl/_rels/workbook.xml.rels", kitapRels);
+                ekle("xl/workbook.xml", kitap.ToString());
+                ekle("xl/_rels/workbook.xml.rels", kitapRels.ToString());
                 ekle("xl/styles.xml", stil);
-                ekle("xl/worksheets/sheet1.xml", sh.ToString());
+                for (int i = 0; i < sayfalar.Count; i++) ekle("xl/worksheets/sheet" + (i + 1) + ".xml", SayfaXml(sayfalar[i]));
             }
+            if (File.Exists(yol)) File.Delete(yol);
+            File.Move(gecici, yol);
         }
-
     }
 
 
@@ -1097,6 +1158,324 @@ namespace Technoscope
     }
 
 
+    // ================= Kayıt (uzun süreli izleme) =================
+    // Seçilen süre boyunca olayları, uyarıları ve belli aralıklarla grandmaster özetini kaydeder.
+    // Metin log canlı yazılır (program kapanırsa da kalır); Excel dosyası kayıt bitince yazılır.
+    class Kayitci
+    {
+        public DateTime Baslangic;           // yerel saat
+        public TimeSpan? Sure;               // null: durdurana kadar
+        public int AralikSn = 10;
+        public bool Excel = true, Metin = true;
+        public string Klasor, KartBilgi = "";
+        public string LogYolu, ExcelYolu;
+        public readonly List<string[]> Olaylar = new List<string[]>();     // zaman, tür, seviye, metin
+        public readonly List<string[]> Ornekler = new List<string[]>();    // örnek satırları
+        public readonly List<int> OrnekStil = new List<int>();
+        public int UyariSayisi, SorunSayisi;
+        StreamWriter log;
+        DateTime sonOrnek = DateTime.MinValue;
+        readonly Dictionary<string, Uyari> aktif = new Dictionary<string, Uyari>();
+        readonly Dictionary<string, AlanIstatistik> istat = new Dictionary<string, AlanIstatistik>();
+
+        class AlanIstatistik
+        {
+            public string Alan, Profil = "";
+            public HashSet<string> Gm = new HashSet<string>();
+            public int Saniye, MastersizSn, CakismaSn, SyncSay;
+            public double SyncTop, SyncMin = double.MaxValue, SyncMax, JitterMax = -1, FarkMin = double.MaxValue, FarkMax = double.MinValue;
+            public int IstemciMax;
+        }
+
+        public static string SureYazi(TimeSpan t) { return t.TotalHours >= 1 ? ((int)t.TotalHours) + ":" + t.Minutes.ToString("00") + ":" + t.Seconds.ToString("00") : t.Minutes.ToString("00") + ":" + t.Seconds.ToString("00"); }
+
+        public TimeSpan Gecen(DateTime simdi) { return simdi - Baslangic; }
+        public bool Bitti(DateTime simdi) { return Sure.HasValue && simdi - Baslangic >= Sure.Value; }
+
+        public void Baslat(DateTime simdi)
+        {
+            Baslangic = simdi;
+            Directory.CreateDirectory(Klasor);
+            string ad = "PTP_" + Dil.T("kayit", "log", "Protokoll") + "_" + simdi.ToString("yyyy-MM-dd_HHmmss");
+            LogYolu = Metin ? Path.Combine(Klasor, ad + ".log") : null;
+            ExcelYolu = Excel ? Path.Combine(Klasor, ad + ".xlsx") : null;
+            if (Metin)
+            {
+                log = new StreamWriter(LogYolu, false, new UTF8Encoding(true)) { AutoFlush = true, NewLine = "\r\n" };
+                log.WriteLine(AnaForm.Baslik + " v" + Assembly.GetExecutingAssembly().GetName().Version.ToString(2) + " · " + Dil.T("Kayıt", "Log", "Protokoll"));
+                log.WriteLine(Dil.T("Başlangıç: ", "Start: ", "Beginn: ") + simdi.ToString("yyyy-MM-dd HH:mm:ss") + "   ·   " + Dil.T("Süre: ", "Duration: ", "Dauer: ") + SureMetni + "   ·   " + Dil.T("Özet aralığı: ", "Summary interval: ", "Übersichtsintervall: ") + AralikSn + " s");
+                log.WriteLine(Dil.T("Bilgisayar: ", "Computer: ", "Computer: ") + Environment.MachineName + "   ·   " + KartBilgi);
+                log.WriteLine(new string('-', 100));
+            }
+        }
+
+        public string SureMetni { get { return Sure.HasValue ? SureYazi(Sure.Value) : Dil.T("durdurana kadar", "until stopped", "bis zum Stopp"); } }
+
+        void Yaz(DateTime t, string tur, string metin)
+        {
+            if (log == null) return;
+            try { log.WriteLine(t.ToString("yyyy-MM-dd HH:mm:ss") + "  " + tur.PadRight(10) + "  " + metin); } catch { }
+        }
+
+        public void Olay(DateTime t, string metin)
+        {
+            Olaylar.Add(new[] { t.ToString("yyyy-MM-dd HH:mm:ss"), Dil.T("Olay", "Event", "Ereignis"), "", metin });
+            Yaz(t, Dil.T("OLAY", "EVENT", "EREIGNIS"), metin);
+        }
+
+        // Uyarının kimliği: içindeki sayılar çıkarılır (hız, saat gibi değerler değişse de aynı uyarı sayılır)
+        public static string UyariAnahtari(Uyari u) { return u.Seviye + "|" + Regex.Replace(u.Metin, @"[\d.,:]+", "#"); }
+
+        static string SeviyeYazi(int s) { return s == 2 ? Dil.T("Sorun", "Problem", "Problem") : s == 1 ? Dil.T("Dikkat", "Warning", "Achtung") : Dil.T("Bilgi", "Info", "Info"); }
+
+        // Saniyede bir: uyarı başlangıç / bitişleri, istatistik, aralıklı özet
+        public void Tik(DateTime t, List<AlanOzet> ozet, List<Uyari> uyarilar, long toplam, int cihaz)
+        {
+            var simdiki = new Dictionary<string, Uyari>();
+            foreach (var u in uyarilar) simdiki[UyariAnahtari(u)] = u;
+            foreach (var kv in simdiki)
+                if (!aktif.ContainsKey(kv.Key))
+                {
+                    if (kv.Value.Seviye == 2) SorunSayisi++; else if (kv.Value.Seviye == 1) UyariSayisi++;
+                    Olaylar.Add(new[] { t.ToString("yyyy-MM-dd HH:mm:ss"), Dil.T("Uyarı başladı", "Warning started", "Warnung begann"), SeviyeYazi(kv.Value.Seviye), kv.Value.Metin });
+                    Yaz(t, SeviyeYazi(kv.Value.Seviye).ToUpper(Dil.Kultur), kv.Value.Metin);
+                }
+            foreach (var kv in aktif)
+                if (!simdiki.ContainsKey(kv.Key))
+                {
+                    Olaylar.Add(new[] { t.ToString("yyyy-MM-dd HH:mm:ss"), Dil.T("Uyarı bitti", "Warning cleared", "Warnung beendet"), SeviyeYazi(kv.Value.Seviye), kv.Value.Metin });
+                    Yaz(t, Dil.T("BİTTİ", "CLEARED", "BEENDET"), kv.Value.Metin);
+                }
+            aktif.Clear();
+            foreach (var kv in simdiki) aktif[kv.Key] = kv.Value;
+
+            foreach (var o in ozet)
+            {
+                AlanIstatistik a;
+                if (!istat.TryGetValue(o.Alan, out a)) istat[o.Alan] = a = new AlanIstatistik { Alan = o.Alan };
+                a.Saniye++; a.Profil = o.Profil;
+                a.IstemciMax = Math.Max(a.IstemciMax, o.Istemci);
+                if (o.Masterlar.Count == 0) { a.MastersizSn++; continue; }
+                foreach (var m in o.Masterlar) a.Gm.Add(m.SonAnnounce.GmId);
+                if (o.Masterlar.Select(x => x.SonAnnounce.GmId).Distinct().Count() > 1) a.CakismaSn++;
+                var e = o.EnIyi;
+                if (e.SyncHiz > 0) { a.SyncTop += e.SyncHiz; a.SyncSay++; a.SyncMin = Math.Min(a.SyncMin, e.SyncHiz); a.SyncMax = Math.Max(a.SyncMax, e.SyncHiz); }
+                if (e.JitterMs >= 0) a.JitterMax = Math.Max(a.JitterMax, e.JitterMs);
+                if (e.PtpFarkSn.HasValue && !(e.PtpZaman.HasValue && e.PtpZaman.Value.Year < 2000)) { a.FarkMin = Math.Min(a.FarkMin, e.PtpFarkSn.Value); a.FarkMax = Math.Max(a.FarkMax, e.PtpFarkSn.Value); }
+            }
+
+            if (sonOrnek != DateTime.MinValue && (t - sonOrnek).TotalSeconds < AralikSn - 0.05) return;
+            sonOrnek = t;
+            int enKotu = uyarilar.Count == 0 ? -1 : uyarilar.Max(x => x.Seviye);
+            string durum = enKotu == 2 ? Dil.T("Sorun", "Problem", "Problem") : enKotu == 1 ? Dil.T("Dikkat", "Warning", "Achtung") : "OK";
+            if (ozet.Count == 0)
+            {
+                Ornekler.Add(new[] { t.ToString("yyyy-MM-dd HH:mm:ss"), "—", "", "", "", "", "", "", "", "", "", "", "0", "0", toplam.ToString(), durum });
+                OrnekStil.Add(enKotu == 2 ? 3 : 0);
+                Yaz(t, Dil.T("ÖZET", "SUMMARY", "ÜBERSICHT"), Dil.T("PTP yok", "No PTP", "Kein PTP") + " · " + toplam + Dil.T(" mesaj", " messages", " Nachrichten"));
+                return;
+            }
+            foreach (var o in ozet)
+            {
+                var e = o.EnIyi; var a = e == null ? null : e.SonAnnounce;
+                bool master = o.Masterlar.Count > 0;
+                string fark = e != null && e.PtpFarkSn.HasValue ? (e.PtpZaman.HasValue && e.PtpZaman.Value.Year < 2000 ? "1970" : Degerlendirme.FarkYazi(e.PtpFarkSn.Value)) : "";
+                var satir = new[]
+                {
+                    t.ToString("yyyy-MM-dd HH:mm:ss"), o.Alan, o.Profil,
+                    a != null ? a.GmId : "", e != null ? e.Ip : "",
+                    a != null && a.Surum == 2 ? a.Oncelik1 + "/" + a.Oncelik2 : a != null ? "st " + a.V1Stratum : "",
+                    a != null && a.Surum == 2 ? a.Sinif.ToString() : "",
+                    a != null && a.Surum == 2 ? Ptp.DogrulukYazi(a.Dogruluk) : "",
+                    e != null && e.SyncHiz > 0 ? e.SyncHiz.ToString("0.0") : "",
+                    e != null && e.Surum == 2 && e.AnnounceHiz > 0 ? e.AnnounceHiz.ToString("0.0") : "",
+                    fark, e != null && e.JitterMs >= 0 ? e.JitterMs.ToString("0.00") : "",
+                    o.Masterlar.Count.ToString(), o.Istemci.ToString(), toplam.ToString(),
+                    !master ? Dil.T("Master yok", "No master", "Kein Master") : o.Masterlar.Select(x => x.SonAnnounce.GmId).Distinct().Count() > 1 ? Dil.T("Çakışma", "Conflict", "Konflikt") : durum
+                };
+                Ornekler.Add(satir);
+                OrnekStil.Add(!master || satir[15] == Dil.T("Çakışma", "Conflict", "Konflikt") ? 3 : enKotu == 1 ? 7 : 0);
+                Yaz(t, Dil.T("ÖZET", "SUMMARY", "ÜBERSICHT"), o.Alan + " · GM " + satir[3] + " (" + satir[4] + ") · P1/P2 " + satir[5] + " · class " + (satir[6] == "" ? "—" : satir[6]) + " · Sync " + (satir[8] == "" ? "—" : satir[8] + "/s") + " · " +
+                    Dil.T("fark ", "offset ", "Abw. ") + (fark == "" ? "—" : fark) + " · jitter " + (satir[11] == "" ? "—" : satir[11] + " ms") + " · " + o.Masterlar.Count + " master · " + o.Istemci + Dil.T(" istemci", " clients", " Clients") + " · " + satir[15]);
+            }
+        }
+
+        // Kaydı kapatır, Excel'i yazar; oluşan dosyaları döndürür
+        public List<string> Bitir(DateTime t, List<PtpSaat> liste, long toplam, string neden)
+        {
+            var dosyalar = new List<string>();
+            var gecen = t - Baslangic;
+            if (log != null)
+            {
+                try
+                {
+                    log.WriteLine(new string('-', 100));
+                    log.WriteLine(Dil.T("Bitiş: ", "End: ", "Ende: ") + t.ToString("yyyy-MM-dd HH:mm:ss") + "   ·   " + Dil.T("Geçen süre: ", "Elapsed: ", "Dauer: ") + SureYazi(gecen) + "   ·   " + neden);
+                    log.WriteLine(Dil.T("Toplam mesaj: ", "Total messages: ", "Nachrichten gesamt: ") + toplam + "   ·   " + Dil.T("Sorun: ", "Problems: ", "Probleme: ") + SorunSayisi + "   ·   " + Dil.T("Dikkat: ", "Warnings: ", "Warnungen: ") + UyariSayisi);
+                    foreach (var a in istat.Values) log.WriteLine("  " + IstatYazi(a));
+                    log.Dispose();
+                }
+                catch { }
+                log = null;
+                dosyalar.Add(LogYolu);
+            }
+            if (Excel)
+            {
+                try { ExcelYaz(t, liste, toplam, neden); dosyalar.Add(ExcelYolu); }
+                catch (Exception ex) { dosyalar.Add("Excel: " + ex.Message); }
+            }
+            return dosyalar;
+        }
+
+        string IstatYazi(AlanIstatistik a)
+        {
+            return a.Alan + " · GM: " + (a.Gm.Count == 0 ? "—" : string.Join(", ", a.Gm)) + " · " + Dil.T("master yok: ", "no master: ", "kein Master: ") + a.MastersizSn + " s · " + Dil.T("çakışma: ", "conflict: ", "Konflikt: ") + a.CakismaSn + " s · Sync/s " +
+                   (a.SyncSay > 0 ? a.SyncMin.ToString("0.0") + " / " + (a.SyncTop / a.SyncSay).ToString("0.0") + " / " + a.SyncMax.ToString("0.0") : "—") + " · jitter max " + (a.JitterMax >= 0 ? a.JitterMax.ToString("0.00") + " ms" : "—");
+        }
+
+        void ExcelYaz(DateTime t, List<PtpSaat> liste, long toplam, string neden)
+        {
+            string surum = Assembly.GetExecutingAssembly().GetName().Version.ToString(2);
+            // Özet
+            var oz = new ExcelSayfa { Ad = Dil.T("Özet", "Summary", "Übersicht"), Genislik = new double[] { 26, 30, 16, 16, 14, 14, 22, 14, 12 }, BaslikSatiri = 0 };
+            oz.Ekle(1, AnaForm.Baslik + " v" + surum + " · " + Dil.T("Kayıt", "Log", "Protokoll"));
+            oz.Ekle(0);
+            oz.Ekle(5, Dil.T("Başlangıç", "Start", "Beginn"), Baslangic.ToString("yyyy-MM-dd HH:mm:ss"));
+            oz.Ekle(5, Dil.T("Bitiş", "End", "Ende"), t.ToString("yyyy-MM-dd HH:mm:ss"));
+            oz.Ekle(5, Dil.T("Geçen süre", "Elapsed", "Dauer"), SureYazi(t - Baslangic) + "  (" + Dil.T("seçilen: ", "chosen: ", "gewählt: ") + SureMetni + ")");
+            oz.Ekle(5, Dil.T("Bitiş nedeni", "Ended by", "Beendet durch"), neden);
+            oz.Ekle(5, Dil.T("Bilgisayar / kart", "Computer / card", "Computer / Karte"), Environment.MachineName + "  ·  " + KartBilgi);
+            oz.Ekle(5, Dil.T("Toplam mesaj", "Total messages", "Nachrichten gesamt"), toplam.ToString("N0", Dil.Kultur));
+            oz.Ekle(5, Dil.T("Görülen PTP cihazı", "PTP devices seen", "Gesehene PTP-Geräte"), liste.Count.ToString());
+            oz.Ekle(SorunSayisi > 0 ? 3 : 4, Dil.T("Sorun uyarısı", "Problem warnings", "Problemwarnungen"), SorunSayisi.ToString());
+            oz.Ekle(UyariSayisi > 0 ? 7 : 4, Dil.T("Dikkat uyarısı", "Warnings", "Warnungen"), UyariSayisi.ToString());
+            oz.Ekle(0);
+            oz.Ekle(2, Dil.T("Alan", "Domain", "Domain"), Dil.T("Profil", "Profile", "Profil"), Dil.T("Görülen GM", "GMs seen", "Gesehene GMs"), Dil.T("Master yok (s)", "No master (s)", "Kein Master (s)"), Dil.T("Çakışma (s)", "Conflict (s)", "Konflikt (s)"),
+                   "Sync/s min / ort / max", Dil.T("Jitter max (ms)", "Jitter max (ms)", "Jitter max (ms)"), Dil.T("Fark min / max", "Offset min / max", "Abw. min / max"), Dil.T("İstemci max", "Clients max", "Clients max"));
+            foreach (var a in istat.Values.OrderBy(x => x.Alan))
+                oz.Ekle(a.MastersizSn > 0 || a.CakismaSn > 0 || a.Gm.Count > 1 ? 3 : 4, a.Alan, a.Profil, string.Join(", ", a.Gm), a.MastersizSn.ToString(), a.CakismaSn.ToString(),
+                    a.SyncSay > 0 ? a.SyncMin.ToString("0.0") + " / " + (a.SyncTop / a.SyncSay).ToString("0.0") + " / " + a.SyncMax.ToString("0.0") : "—",
+                    a.JitterMax >= 0 ? a.JitterMax.ToString("0.00") : "—",
+                    a.FarkMin <= a.FarkMax ? Degerlendirme.FarkYazi(a.FarkMin) + " / " + Degerlendirme.FarkYazi(a.FarkMax) : "—", a.IstemciMax.ToString());
+
+            // Zaman çizelgesi
+            var zc = new ExcelSayfa { Ad = Dil.T("Zaman çizelgesi", "Timeline", "Zeitverlauf"), Genislik = new double[] { 20, 20, 24, 26, 15, 9, 7, 10, 8, 8, 11, 10, 8, 9, 12, 12 } };
+            zc.Ekle(1, AnaForm.Baslik + " · " + Dil.T("Her ", "Every ", "Alle ") + AralikSn + " s");
+            zc.Ekle(2, Dil.T("Zaman", "Time", "Zeit"), Dil.T("Alan", "Domain", "Domain"), Dil.T("Profil", "Profile", "Profil"), "Grandmaster", "IP", "P1/P2", "Class", Dil.T("Doğruluk", "Accuracy", "Genauigk."), "Sync/s", "Ann./s",
+                   Dil.T("Yakl. fark", "≈ Offset", "Ca. Abw."), "Jitter (ms)", "Master", Dil.T("İstemci", "Clients", "Clients"), Dil.T("Mesaj", "Messages", "Nachrichten"), Dil.T("Durum", "Status", "Status"));
+            for (int i = 0; i < Ornekler.Count; i++) { zc.Satirlar.Add(Ornekler[i]); zc.Stiller.Add(Enumerable.Repeat(OrnekStil[i], Ornekler[i].Length).ToArray()); }
+
+            // Olaylar ve uyarılar
+            var ol = new ExcelSayfa { Ad = Dil.T("Olaylar", "Events", "Ereignisse"), Genislik = new double[] { 20, 18, 10, 120 } };
+            ol.Ekle(1, AnaForm.Baslik + " · " + Dil.T("Olaylar ve uyarılar", "Events and warnings", "Ereignisse und Warnungen"));
+            ol.Ekle(2, Dil.T("Zaman", "Time", "Zeit"), Dil.T("Tür", "Type", "Art"), Dil.T("Seviye", "Level", "Stufe"), Dil.T("Açıklama", "Description", "Beschreibung"));
+            foreach (var o in Olaylar)
+                ol.Ekle(o[2] == Dil.T("Sorun", "Problem", "Problem") && o[1] != Dil.T("Uyarı bitti", "Warning cleared", "Warnung beendet") ? 3 : o[2] == Dil.T("Dikkat", "Warning", "Achtung") && o[1] != Dil.T("Uyarı bitti", "Warning cleared", "Warnung beendet") ? 7 : o[1] == Dil.T("Uyarı bitti", "Warning cleared", "Warnung beendet") ? 4 : 0, o);
+
+            // Cihazlar (kayıt sonundaki durum)
+            var ch = new ExcelSayfa { Ad = Dil.T("Cihazlar", "Devices", "Geräte"), Genislik = new double[] { 10, 20, 15, 26, 22, 9, 7, 10, 20, 20, 12, 12, 12 } };
+            ch.Ekle(1, AnaForm.Baslik + " · " + Dil.T("Kayıt boyunca görülen PTP cihazları", "PTP devices seen during the log", "Während der Aufzeichnung gesehene PTP-Geräte"));
+            ch.Ekle(2, Dil.T("Rol", "Role", "Rolle"), Dil.T("Alan", "Domain", "Domain"), "IP", "Clock ID", Dil.T("Üretici", "Manufacturer", "Hersteller"), "P1/P2", "Class", Dil.T("Doğruluk", "Accuracy", "Genauigk."),
+                   Dil.T("İlk görülme", "First seen", "Zuerst gesehen"), Dil.T("Son görülme", "Last seen", "Zuletzt gesehen"), "Announce", "Sync", "Delay_Req");
+            foreach (var s in liste.OrderBy(x => x.Master ? 0 : x.Istemci ? 1 : 2).ThenBy(x => x.Alan).ThenBy(x => x.Ip))
+            {
+                var a = s.SonAnnounce;
+                ch.Ekle(s.Master ? 6 : 0, s.BuPc ? Dil.T("Bu PC", "This PC", "Dieser PC") : s.Master ? "Master" : s.Istemci ? Dil.T("İstemci", "Client", "Client") : "?", s.Alan, s.Ip, s.ClockId, CihazBilgi.Uretici(Ptp.Mac(s.ClockId)),
+                    a != null && a.Surum == 2 ? a.Oncelik1 + "/" + a.Oncelik2 : a != null ? "st " + a.V1Stratum : "", a != null && a.Surum == 2 ? a.Sinif.ToString() : "", a != null && a.Surum == 2 ? Ptp.DogrulukYazi(a.Dogruluk) : "",
+                    s.IlkGorulme.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"), s.SonGorulme.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"), s.AnnounceSay.ToString(), s.SyncSay.ToString(), (s.DelayReqSay + s.PdelaySay).ToString());
+            }
+            Technoscope.Excel.XlsxYaz(ExcelYolu, new List<ExcelSayfa> { oz, zc, ol, ch });
+        }
+    }
+
+    class KayitForm : Form
+    {
+        public static readonly int[] Sureler = { 5, 10, 15, 30, 60, 120, 240, 480, 720, 1440, 0 };   // dakika; 0: durdurana kadar
+        public static readonly int[] Araliklar = { 1, 5, 10, 30, 60 };
+        public readonly ComboBox cmbSure, cmbAralik;
+        public readonly CheckBox chkExcel, chkMetin, chkAc;
+        public readonly TextBox txtKlasor;
+
+        public static string SureAdi(int dk)
+        {
+            if (dk == 0) return Dil.T("Ben durdurana kadar", "Until I stop it", "Bis ich stoppe");
+            if (dk < 60) return dk + Dil.T(" dakika", " minutes", " Minuten");
+            return (dk / 60) + Dil.T(" saat", dk == 60 ? " hour" : " hours", dk == 60 ? " Stunde" : " Stunden");
+        }
+
+        public static string VarsayilanKlasor { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Technoscope", Dil.T("PTP Kayıtları", "PTP Logs", "PTP-Protokolle")); } }
+
+        public KayitForm(int sure, int aralik, bool excel, bool metin, bool ac, string klasor, bool dinliyor)
+        {
+            Text = Dil.T("Kayıt", "Log", "Protokoll") + " · " + AnaForm.Baslik;
+            FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = false; ShowInTaskbar = false;
+            StartPosition = FormStartPosition.CenterParent;
+            Font = new Font("Segoe UI", 9.5f);
+            AutoScaleMode = AutoScaleMode.Dpi; AutoScaleDimensions = new SizeF(96f, 96f);
+            ClientSize = new Size(560, 318);
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            Controls.Add(new Label
+            {
+                Location = new Point(16, 12), Size = new Size(528, 40), ForeColor = Color.FromArgb(60, 70, 85),
+                Text = Dil.T("Seçilen süre boyunca olaylar, uyarılar ve grandmaster özeti kaydedilir. Süre dolunca kayıt biter, dinleme devam eder.",
+                             "Events, warnings and a grandmaster summary are recorded for the chosen time. When it ends, the log stops; listening continues.",
+                             "Ereignisse, Warnungen und eine Grandmaster-Übersicht werden für die gewählte Zeit aufgezeichnet. Danach endet das Protokoll; das Mithören läuft weiter.")
+            });
+            int y = 62;
+            Controls.Add(new Label { Text = Dil.T("Süre", "Duration", "Dauer"), Location = new Point(16, y + 3), AutoSize = true });
+            cmbSure = new ComboBox { Location = new Point(190, y), Size = new Size(200, 26), DropDownStyle = ComboBoxStyle.DropDownList };
+            foreach (var d in Sureler) cmbSure.Items.Add(SureAdi(d));
+            cmbSure.SelectedIndex = Math.Max(0, Array.IndexOf(Sureler, sure));
+            Controls.Add(cmbSure);
+            y += 34;
+            Controls.Add(new Label { Text = Dil.T("Özet aralığı", "Summary interval", "Übersichtsintervall"), Location = new Point(16, y + 3), AutoSize = true });
+            cmbAralik = new ComboBox { Location = new Point(190, y), Size = new Size(200, 26), DropDownStyle = ComboBoxStyle.DropDownList };
+            foreach (var a in Araliklar) cmbAralik.Items.Add(a < 60 ? Dil.T("her ", "every ", "alle ") + a + Dil.T(" saniye", " seconds", " Sekunden").TrimEnd() : Dil.T("her dakika", "every minute", "jede Minute"));
+            cmbAralik.SelectedIndex = Math.Max(0, Array.IndexOf(Araliklar, aralik));
+            Controls.Add(cmbAralik);
+            y += 34;
+            Controls.Add(new Label { Text = Dil.T("Dosya", "File", "Datei"), Location = new Point(16, y + 3), AutoSize = true });
+            chkExcel = new CheckBox { Text = Dil.T("Excel (.xlsx) · kayıt bitince", "Excel (.xlsx) · when the log ends", "Excel (.xlsx) · am Ende"), Location = new Point(190, y + 1), AutoSize = true, Checked = excel };
+            chkMetin = new CheckBox { Text = Dil.T("Metin (.log) · canlı yazılır", "Text (.log) · written live", "Text (.log) · laufend geschrieben"), Location = new Point(190, y + 25), AutoSize = true, Checked = metin };
+            Controls.Add(chkExcel); Controls.Add(chkMetin);
+            y += 58;
+            Controls.Add(new Label { Text = Dil.T("Klasör", "Folder", "Ordner"), Location = new Point(16, y + 3), AutoSize = true });
+            txtKlasor = new TextBox { Location = new Point(190, y), Size = new Size(260, 26), Text = string.IsNullOrEmpty(klasor) ? VarsayilanKlasor : klasor };
+            var btnSec = new Button { Text = Dil.T("Seç…", "Browse…", "Wählen…"), Location = new Point(456, y - 1), Size = new Size(88, 28), FlatStyle = FlatStyle.System };
+            btnSec.Click += (o, e) =>
+            {
+                using (var d = new FolderBrowserDialog { SelectedPath = txtKlasor.Text })
+                    if (d.ShowDialog(this) == DialogResult.OK) txtKlasor.Text = d.SelectedPath;
+            };
+            Controls.Add(txtKlasor); Controls.Add(btnSec);
+            y += 34;
+            chkAc = new CheckBox { Text = Dil.T("Bitince klasörü aç", "Open the folder when finished", "Ordner nach Abschluss öffnen"), Location = new Point(190, y), AutoSize = true, Checked = ac };
+            Controls.Add(chkAc);
+            var btnTamam = new Button
+            {
+                Text = dinliyor ? Dil.T("● Kaydı başlat", "● Start log", "● Protokoll starten") : Dil.T("● Dinle ve kaydet", "● Listen and log", "● Mithören und protokollieren"),
+                Location = new Point(286, 274), Size = new Size(160, 32), FlatStyle = FlatStyle.Flat, BackColor = Tema.Mavi, ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 9.5f), Tag = "sabit"
+            };
+            btnTamam.FlatAppearance.BorderSize = 0;
+            var btnIptal = new Button { Text = Dil.T("İptal", "Cancel", "Abbrechen"), Location = new Point(454, 274), Size = new Size(90, 32), FlatStyle = FlatStyle.System, DialogResult = DialogResult.Cancel };
+            btnTamam.Click += (o, e) =>
+            {
+                if (!chkExcel.Checked && !chkMetin.Checked) { MessageBox.Show(this, Dil.T("En az bir dosya türü seçin.", "Choose at least one file type.", "Mindestens einen Dateityp wählen."), Text); return; }
+                try { Directory.CreateDirectory(txtKlasor.Text.Trim()); }
+                catch (Exception ex) { MessageBox.Show(this, Dil.T("Klasör oluşturulamadı:\n", "Could not create the folder:\n", "Ordner konnte nicht angelegt werden:\n") + ex.Message, Text); return; }
+                DialogResult = DialogResult.OK;
+            };
+            Controls.Add(btnTamam); Controls.Add(btnIptal);
+            CancelButton = btnIptal;
+        }
+
+        protected override void OnLoad(EventArgs e) { Tema.Uygula(this); base.OnLoad(e); }
+
+        public int Sure { get { return Sureler[cmbSure.SelectedIndex]; } }
+        public int Aralik { get { return Araliklar[cmbAralik.SelectedIndex]; } }
+    }
+
+
     static class Kilavuz
     {
         public static string Md(string kod)
@@ -1597,11 +1976,47 @@ namespace Technoscope
                 kontrol(mas.Pasif, "Daha iyi master görülünce pasife geçer");
                 mas.Durdur(); mi.Durdur();
 
+                // Excel: çok sütun ve çok sayfa
+                kontrol(Excel.Sutun(0) == "A" && Excel.Sutun(11) == "L" && Excel.Sutun(25) == "Z" && Excel.Sutun(26) == "AA" && Excel.Sutun(701) == "ZZ", "Excel sütun harfleri");
+                string gk = Path.Combine(Path.GetTempPath(), "ptp_test_" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(gk);
+                var x12 = Path.Combine(gk, "liste.xlsx");
+                Excel.XlsxYaz(x12, new List<string[]> { Enumerable.Repeat("a", 12).ToArray(), Enumerable.Repeat("b", 12).ToArray() }, new List<int[]> { new int[12], new int[12] }, Enumerable.Repeat(10.0, 12).ToArray(), 2, "PTP");
+                kontrol(File.Exists(x12), "Excel'e aktar: 12 sütun");
+
+                // Kayıt: olay, uyarı başlangıç / bitiş, aralıklı özet, dosyalar
+                var kz = new Izleyici();
+                var tk = Zaman.Simdi();
+                kz.Isle(ann, ann.Length, ep1, tk); kz.Isle(sync, sync.Length, ep1, tk);
+                var kay = new Kayitci { Sure = TimeSpan.FromMinutes(10), AralikSn = 10, Excel = true, Metin = true, Klasor = gk, KartBilgi = "Test" };
+                var y0 = new DateTime(2026, 12, 14, 10, 0, 0);
+                kay.Baslat(y0);
+                kay.Olay(y0, "Dinleme başladı");
+                var u1k = new List<Uyari> { new Uyari { Seviye = 1, Metin = "Sync mesajları beklenenden seyrek (3.2/s, beklenen 8/s)." } };
+                var u2k = new List<Uyari> { new Uyari { Seviye = 1, Metin = "Sync mesajları beklenenden seyrek (2.9/s, beklenen 8/s)." } };
+                var ozk = Degerlendirme.Ozetler(kz.Kopya(), tk);
+                for (int i = 0; i < 25; i++) kay.Tik(y0.AddSeconds(i), ozk, i < 5 ? new List<Uyari>() : i < 10 ? (i % 2 == 0 ? u1k : u2k) : new List<Uyari>(), 100 + i, 1);
+                kontrol(kay.Ornekler.Count == 3, "Kayıt: 10 s aralıkla 3 özet (25 s)");
+                kontrol(kay.Olaylar.Count(o => o[1].StartsWith("Uyarı başladı")) == 1 && kay.Olaylar.Count(o => o[1].StartsWith("Uyarı bitti")) == 1 && kay.UyariSayisi == 1, "Kayıt: değişen sayılar aynı uyarı sayılır, başlangıç ve bitiş");
+                kontrol(!kay.Bitti(y0.AddMinutes(9)) && kay.Bitti(y0.AddMinutes(10)) && !new Kayitci().Bitti(DateTime.MaxValue.AddDays(-1)), "Kayıt: süre dolunca biter, sınırsız kayıt bitmez");
+                var kd = kay.Bitir(y0.AddSeconds(25), kz.Kopya(), 125, "test");
+                kontrol(kd.Count == 2 && File.Exists(kay.LogYolu) && File.Exists(kay.ExcelYolu), "Kayıt: .log ve .xlsx yazıldı");
+                var logMetin = File.ReadAllText(kay.LogYolu);
+                kontrol(logMetin.Contains("Dinleme başladı") && logMetin.Contains("00:1D:C1:FF:FE:12:34:56") && logMetin.Contains("10:00:20"), "Kayıt: log içeriği (olay, GM, zaman)");
+                using (var z = new ZipArchive(File.OpenRead(kay.ExcelYolu), ZipArchiveMode.Read))
+                {
+                    string wb; using (var r = new StreamReader(z.GetEntry("xl/workbook.xml").Open())) wb = r.ReadToEnd();
+                    string s2; using (var r = new StreamReader(z.GetEntry("xl/worksheets/sheet2.xml").Open())) s2 = r.ReadToEnd();
+                    kontrol(z.Entries.Count(e => e.FullName.StartsWith("xl/worksheets/sheet")) == 4 && Regex.Matches(wb, "<sheet ").Count == 4, "Kayıt Excel: 4 sayfa");
+                    kontrol(Regex.Matches(s2, "<row ").Count == 5 && s2.Contains("00:1D:C1:FF:FE:12:34:56"), "Kayıt Excel: zaman çizelgesi satırları");
+                }
+                try { Directory.Delete(gk, true); } catch { }
+
                 foreach (var kod in Dil.Kodlar)
                 {
                     var kmd = Kilavuz.Md(kod);
                     var html = kmd == null ? "" : Kilavuz.Html(kmd);
-                    var eksik = new[] { "hizli", "kart", "dante", "tablo", "uyarilar", "master", "sorunlar" }.Where(x => !html.Contains("id=\"" + x + "\"")).ToList();
+                    var eksik = new[] { "hizli", "kart", "dante", "tablo", "uyarilar", "kayit", "master", "sorunlar" }.Where(x => !html.Contains("id=\"" + x + "\"")).ToList();
                     kontrol(kmd != null && eksik.Count == 0, "Kılavuz gömülü (" + kod + ")" + (eksik.Count > 0 ? " eksik: " + string.Join(",", eksik) : ""));
                 }
             }
@@ -1674,7 +2089,11 @@ namespace Technoscope
         DateTime basladi;
         ComboBox cmbKart, cmbProfil;
         CheckBox chkPaylas;
-        Button btnBaslat, btnYenile, btnExcel, btnTemizle, btnMaster;
+        Button btnBaslat, btnYenile, btnExcel, btnTemizle, btnMaster, btnKayit;
+        Kayitci kayit;
+        int kSure = 15, kAralik = 10;
+        bool kExcel = true, kMetin = true, kAc = true, kapaniyor;
+        string kKlasor = "";
         Label lblKart, lblDurum, lblAltDurum, lblOzet, lblUyari, lblSayac, lblMaster;
         NumericUpDown nudDomain, nudP1, nudP2, nudSinif;
         ListView lv;
@@ -1793,8 +2212,12 @@ namespace Technoscope
             btnBaslat.FlatAppearance.BorderSize = 0;
             btnBaslat.Click += (o, e) => BaslatDurdur();
             p.Controls.Add(btnBaslat);
-            lblDurum = new Label { Location = new Point(402, y + 2), Size = new Size(304, 30), Font = new Font("Segoe UI Semibold", 10f), TextAlign = ContentAlignment.MiddleLeft };
+            lblDurum = new Label { Location = new Point(402, y + 2), Size = new Size(196, 30), Font = new Font("Segoe UI Semibold", 10f), TextAlign = ContentAlignment.MiddleLeft };
             p.Controls.Add(lblDurum);
+            btnKayit = new Button { Text = Dil.T("● Kayıt…", "● Log…", "● Protokoll…"), Location = new Point(604, y + 3), Size = new Size(104, 28), FlatStyle = FlatStyle.System };
+            new ToolTip().SetToolTip(btnKayit, Dil.T("Belirli bir süre (ör. 15 dakika, 1 saat) olayları ve uyarıları Excel'e ve / veya .log dosyasına kaydet", "Log events and warnings for a set time (e.g. 15 minutes, 1 hour) to Excel and / or a .log file", "Ereignisse und Warnungen für eine Zeit (z. B. 15 Minuten, 1 Stunde) in Excel und / oder eine .log-Datei schreiben"));
+            btnKayit.Click += (o, e) => KayitTikla();
+            p.Controls.Add(btnKayit);
             btnTemizle = new Button { Text = Dil.T("Listeyi temizle", "Clear list", "Liste leeren"), Location = new Point(714, y + 3), Size = new Size(110, 28), FlatStyle = FlatStyle.System };
             p.Controls.Add(btnTemizle);
             btnExcel = new Button { Text = Dil.T("Excel'e aktar", "Export to Excel", "Nach Excel"), Location = new Point(832, y + 3), Size = new Size(110, 28), FlatStyle = FlatStyle.System };
@@ -1939,7 +2362,7 @@ namespace Technoscope
 
         // ---- Dinleme ----
         void Durum(string s, Color c) { lblDurum.Text = s; lblDurum.ForeColor = c; }
-        void LogYaz(string s) { txtLog.AppendText(DateTime.Now.ToString("HH:mm:ss") + "  " + s + "\r\n"); }
+        void LogYaz(string s) { txtLog.AppendText(DateTime.Now.ToString("HH:mm:ss") + "  " + s + "\r\n"); if (kayit != null) kayit.Olay(DateTime.Now, s); }
 
         void KuralAyarla(bool gerekli)
         {
@@ -1949,7 +2372,9 @@ namespace Technoscope
                 Ag.Calistir("netsh", "advfirewall firewall add rule name=\"" + KuralAdi + "\" dir=in action=allow protocol=UDP localport=319,320 program=\"" + Application.ExecutablePath + "\" enable=yes", null);
         }
 
-        async void BaslatDurdur()
+        void BaslatDurdur() { var g = BaslatDurdurGorev(); }
+
+        async Task BaslatDurdurGorev()
         {
             if (Iz != null) { Durdur(Dil.T("Dinleme durduruldu.", "Listening stopped.", "Mithören gestoppt."), Metin); return; }
             var k = Taze();
@@ -1998,6 +2423,7 @@ namespace Technoscope
 
         void Durdur(string mesaj, Color renk)
         {
+            if (kayit != null) KayitBitir(Dil.T("dinleme durduruldu", "listening stopped", "Mithören gestoppt"), !kapaniyor);
             if (Mas != null) MasterDurdur();
             zamanlayici.Stop();
             if (Iz != null) { Iz.Durdur(); Iz = null; }
@@ -2061,7 +2487,16 @@ namespace Technoscope
             while (Iz.Olaylar.TryDequeue(out o)) LogYaz(o);
             var liste = Iz.Kopya();
             var zs = Zaman.Simdi();
-            Goster(liste, Degerlendirme.Ozetler(liste, zs), Degerlendirme.Uyarilar(liste, zs, Iz.Toplam, (simdi - basladi).TotalSeconds), zs);
+            var ozetler = Degerlendirme.Ozetler(liste, zs);
+            var uyarilar = Degerlendirme.Uyarilar(liste, zs, Iz.Toplam, (simdi - basladi).TotalSeconds);
+            Goster(liste, ozetler, uyarilar, zs);
+            if (kayit != null)
+            {
+                var yerel = DateTime.Now;
+                kayit.Tik(yerel, ozetler, uyarilar, Iz.Toplam, liste.Count);
+                if (kayit.Bitti(yerel)) KayitBitir(Dil.T("süre doldu", "time is up", "Zeit abgelaufen"), true);
+                else KayitDurumu(yerel);
+            }
             lblSayac.Text = Iz.Toplam.ToString("N0", Dil.Kultur) + Dil.T(" mesaj", " messages", " Nachrichten") + "  ·  " + liste.Count + Dil.T(" PTP cihazı", " PTP devices", " PTP-Geräte");
             if (Mas != null)
             {
@@ -2180,6 +2615,7 @@ namespace Technoscope
         void Kapaniyor(object sender, FormClosingEventArgs e)
         {
             if (Demo) return;
+            kapaniyor = true;
             if (Iz != null) Durdur(Dil.T("Dinleme durduruldu.", "Listening stopped.", "Mithören gestoppt."), Metin);
             AyarlariKaydet();
         }
@@ -2207,6 +2643,11 @@ namespace Technoscope
             if (int.TryParse(al("p1", ""), out v2) && v2 >= 0 && v2 <= 255) nudP1.Value = v2;
             if (int.TryParse(al("p2", ""), out v2) && v2 >= 0 && v2 <= 255) nudP2.Value = v2;
             if (int.TryParse(al("class", ""), out v2) && v2 >= 6 && v2 <= 255) nudSinif.Value = v2;
+            if (int.TryParse(al("kSure", ""), out v2) && KayitForm.Sureler.Contains(v2)) kSure = v2;
+            if (int.TryParse(al("kAralik", ""), out v2) && KayitForm.Araliklar.Contains(v2)) kAralik = v2;
+            kExcel = al("kExcel", "1") == "1"; kMetin = al("kMetin", "1") == "1"; kAc = al("kAc", "1") == "1";
+            if (!kExcel && !kMetin) kExcel = kMetin = true;
+            kKlasor = al("kKlasor", "");
         }
 
         void AyarlariKaydet()
@@ -2219,7 +2660,8 @@ namespace Technoscope
                 {
                     "AYAR|dil|" + Dil.Kodlar[Dil.K], Tema.AyarSatiri(),
                     "N|kart|" + SeciliId(), "N|paylas|" + (chkPaylas.Checked ? "1" : "0"), "N|profil|" + cmbProfil.SelectedIndex,
-                    "N|domain|" + nudDomain.Value, "N|p1|" + nudP1.Value, "N|p2|" + nudP2.Value, "N|class|" + nudSinif.Value
+                    "N|domain|" + nudDomain.Value, "N|p1|" + nudP1.Value, "N|p2|" + nudP2.Value, "N|class|" + nudSinif.Value,
+                    "N|kSure|" + kSure, "N|kAralik|" + kAralik, "N|kExcel|" + (kExcel ? "1" : "0"), "N|kMetin|" + (kMetin ? "1" : "0"), "N|kAc|" + (kAc ? "1" : "0"), "N|kKlasor|" + kKlasor
                 }, Encoding.UTF8);
             }
             catch { }
@@ -2261,7 +2703,82 @@ namespace Technoscope
             txtLog.Text = "";
             LogYaz(Dil.T("Dinleme başladı (port paylaşımlı)", "Listening started (shared ports)", "Mithören gestartet (Ports geteilt)"));
             string o; while (iz.Olaylar.TryDequeue(out o)) LogYaz(o);
-            lblAltDurum.Text = Dil.T("Dinleniyor. Kapatınca durur.", "Listening. Stops when you close the program.", "Hört mit. Stoppt beim Schließen.");
+            KayitDugmesi(true, "■ 12:08");
+            lblAltDurum.Text = "● " + Dil.T("Kayıt", "Log", "Protokoll") + "  12:08 / 1:00:00   ·   " + Path.Combine("Documents", "Technoscope", Dil.T("PTP Kayıtları", "PTP Logs", "PTP-Protokolle"));
+        }
+
+        // ---- Kayıt ----
+        void KayitDugmesi(bool acik, string yazi)
+        {
+            btnKayit.Text = yazi;
+            if (acik)
+            {
+                btnKayit.FlatStyle = FlatStyle.Flat; btnKayit.BackColor = Kirmizi; btnKayit.ForeColor = Color.White; btnKayit.Tag = "sabit";
+                btnKayit.FlatAppearance.BorderSize = 0;
+            }
+            else
+            {
+                btnKayit.Tag = null;
+                if (Tema.Koyu) { btnKayit.FlatStyle = FlatStyle.Flat; btnKayit.BackColor = Tema.Dugme; btnKayit.ForeColor = Metin; btnKayit.FlatAppearance.BorderSize = 1; btnKayit.FlatAppearance.BorderColor = Tema.Kenar; }
+                else { btnKayit.FlatStyle = FlatStyle.System; btnKayit.UseVisualStyleBackColor = true; btnKayit.ForeColor = SystemColors.ControlText; }
+            }
+        }
+
+        async void KayitTikla()
+        {
+            if (kayit != null) { KayitBitir(Dil.T("elle durduruldu", "stopped by user", "manuell gestoppt"), true); return; }
+            using (var f = new KayitForm(kSure, kAralik, kExcel, kMetin, kAc, kKlasor, Iz != null))
+            {
+                if (f.ShowDialog(this) != DialogResult.OK) return;
+                kSure = f.Sure; kAralik = f.Aralik; kExcel = f.chkExcel.Checked; kMetin = f.chkMetin.Checked; kAc = f.chkAc.Checked;
+                kKlasor = string.Equals(f.txtKlasor.Text.Trim(), KayitForm.VarsayilanKlasor, StringComparison.OrdinalIgnoreCase) ? "" : f.txtKlasor.Text.Trim();
+            }
+            AyarlariKaydet();
+            if (Iz == null) { await BaslatDurdurGorev(); if (Iz == null) return; }
+            var k = new Kayitci
+            {
+                Sure = kSure > 0 ? TimeSpan.FromMinutes(kSure) : (TimeSpan?)null, AralikSn = kAralik, Excel = kExcel, Metin = kMetin,
+                Klasor = kKlasor == "" ? KayitForm.VarsayilanKlasor : kKlasor,
+                KartBilgi = (cmbKart.SelectedItem != null ? cmbKart.SelectedItem.ToString() : "") + (chkPaylas.Checked ? Dil.T(" · port paylaşımlı", " · shared ports", " · Ports geteilt") : "")
+            };
+            try { k.Baslat(DateTime.Now); }
+            catch (Exception ex) { LogYaz(Dil.T("Kayıt başlatılamadı: ", "Could not start the log: ", "Protokoll konnte nicht starten: ") + ex.Message); return; }
+            kayit = k;
+            LogYaz(Dil.T("Kayıt başladı: ", "Log started: ", "Protokoll gestartet: ") + k.SureMetni + " · " + Dil.T("her ", "every ", "alle ") + k.AralikSn + " s · " + k.Klasor);
+            KayitDurumu(DateTime.Now);
+        }
+
+        void KayitDurumu(DateTime simdi)
+        {
+            if (kayit == null) return;
+            var g = kayit.Gecen(simdi);
+            KayitDugmesi(true, "■ " + Kayitci.SureYazi(g));
+            lblAltDurum.Text = "● " + Dil.T("Kayıt", "Log", "Protokoll") + "  " + Kayitci.SureYazi(g) + " / " + kayit.SureMetni + "   ·   " + kayit.Klasor;
+        }
+
+        // arkaPlan: Excel yazımı arayüzü dondurmasın (program kapanırken beklenir)
+        async void KayitBitir(string neden, bool arkaPlan)
+        {
+            var k = kayit;
+            if (k == null) return;
+            kayit = null;
+            var liste = Iz != null ? Iz.Kopya() : new List<PtpSaat>();
+            long toplam = Iz != null ? Iz.Toplam : 0;
+            var t = DateTime.Now;
+            k.Olay(t, Dil.T("Kayıt bitti: ", "Log ended: ", "Protokoll beendet: ") + neden);
+            KayitDugmesi(false, Dil.T("Yazılıyor…", "Writing…", "Schreibt…"));
+            btnKayit.Enabled = false;
+            List<string> dosyalar;
+            if (arkaPlan) dosyalar = await Task.Run(() => k.Bitir(t, liste, toplam, neden));
+            else dosyalar = k.Bitir(t, liste, toplam, neden);
+            if (IsDisposed) return;
+            btnKayit.Enabled = true;
+            KayitDugmesi(false, Dil.T("● Kayıt…", "● Log…", "● Protokoll…"));
+            LogYaz(Dil.T("Kayıt bitti (", "Log ended (", "Protokoll beendet (") + neden + ", " + Kayitci.SureYazi(t - k.Baslangic) + "): " + string.Join("  ·  ", dosyalar.Select(Path.GetFileName)));
+            lblAltDurum.Text = Dil.T("Kayıt kaydedildi: ", "Log saved: ", "Protokoll gespeichert: ") + k.Klasor;
+            var ilk = dosyalar.FirstOrDefault(File.Exists);
+            if (kAc && ilk != null && !kapaniyor)
+                try { Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + ilk + "\"") { UseShellExecute = true }); } catch { }
         }
 
         public void CizimeHazirla() { ActiveControl = lv; lv.SelectedItems.Clear(); Refresh(); Application.DoEvents(); }

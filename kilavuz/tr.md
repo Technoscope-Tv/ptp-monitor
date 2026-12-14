@@ -66,6 +66,30 @@ Olası profil, domain ve mesaj aralıklarından tahmin edilir: domain 127 + Anno
 - **PTP zamanı 1970:** Grandmaster gerçek saate bağlı değil. Senkron için sorun değildir, zaman damgaları için GM'i GPS/NTP'ye bağlayın.
 - **Birden fazla domain / PTPv1 + PTPv2:** Bilgi amaçlıdır; Dante'de AES67 modu açıksa ikisi birlikte görülür.
 
+## Kayıt (uzun süreli izleme) {#kayit}
+
+Ağı belli bir süre izleyip sonucu dosyaya kaydeder: ör. 15 dakika, 1 saat ya da bütün gece.
+
+1. **● Kayıt…** düğmesine basın.
+2. **Süre** (5 dakika – 24 saat ya da **Ben durdurana kadar**), **özet aralığı** (her 1 sn – her dakika), **dosya türü** ve **klasörü** seçin.
+3. **● Kaydı başlat**'a basın. Dinleme açık değilse önce dinleme başlar.
+
+- Kayıt sürerken düğmede geçen süre yazar (**■ 12:08**), alt satırda süre ve klasör görünür. Düğmeye basınca kayıt erken biter.
+- Süre dolunca kayıt biter, **dinleme devam eder**. Dinlemeyi durdurursanız ya da programı kapatırsanız kayıt da biter ve dosyalar yazılır.
+- **Metin (.log):** canlı yazılır; program beklenmedik şekilde kapansa da o ana kadarki kayıt kalır. Her satırda tarih-saat, tür (OLAY, DİKKAT, SORUN, BİTTİ, ÖZET) ve açıklama vardır. Sonunda alan başına özet bulunur.
+- **Excel (.xlsx):** kayıt bitince yazılır, dört sayfadır:
+
+| Sayfa | İçerik |
+|---|---|
+| Özet | Başlangıç / bitiş, toplam mesaj, uyarı sayıları; alan başına görülen grandmaster'lar, master'sız ve çakışmalı geçen süre, Sync/s en düşük / ortalama / en yüksek, en yüksek jitter |
+| Zaman çizelgesi | Seçilen aralıkla her alan için: grandmaster, P1/P2, class, Sync/s, Announce/s, fark, jitter, master ve istemci sayısı, durum (sorunlu satırlar renkli) |
+| Olaylar | Olay günlüğü, uyarıların başladığı ve bittiği anlar |
+| Cihazlar | Kayıt boyunca görülen bütün PTP cihazları, ilk / son görülme zamanı ve mesaj sayıları |
+
+- Aynı uyarı içindeki sayılar değişse de (ör. Sync hızı) tek uyarı sayılır; sadece başladığı ve bittiği an yazılır.
+- Varsayılan klasör: **Belgeler\Technoscope\PTP Kayıtları**. Dosya adı başlangıç zamanını içerir (ör. `PTP_kayit_2026-12-14_101500.xlsx`).
+- Uzun kayıtlarda (saatler) özet aralığını 10 sn ya da daha uzun seçin; Excel dosyası küçük kalır.
+
 ## Master (simülatör) modu {#master}
 
 Sahada henüz grandmaster yokken bilgisayarı geçici bir PTPv2 grandmaster yapar: Announce, Sync ve Follow_Up gönderir, Delay_Req'lere Delay_Resp ile cevap verir.
