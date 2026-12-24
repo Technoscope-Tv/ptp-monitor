@@ -115,7 +115,9 @@ Beim Start prüft das Programm einmal im Internet, ob es eine neue Version gibt.
 - Läuft das Mithören oder der Master-Modus, zuerst stoppen.
 - Ihre Einstellungen bleiben erhalten.
 - Liegt das Programm in einem Ordner ohne Schreibrecht, öffnet sich die Release-Seite im Browser; dort die neue Zip-Datei laden.
-- Zeigt eine Desktop-Verknüpfung auf die alte exe, die Verknüpfung für die neue exe neu anlegen (der Dateiname enthält die Version).
+- Die Schaltfläche **Nach Updates suchen** oben prüft jederzeit und meldet auch, wenn es keine neue Version oder keine Verbindung gibt.
+- Die Schaltfläche **Desktop-Verknüpfung** oben legt "Technoscope PTP Monitor" auf den Desktop. Nach einem Update öffnet sie von selbst die neue Version.
+
 ## Fehlersuche {#sorunlar}
 
 - **Keine Nachrichten:** Richtige Karte gewählt? Bei IGMP-Snooping: ist ein Querier aktiv? Liegt PTP in einem anderen VLAN? Wurde die Firewall-Regel angelegt (als Administrator starten)?

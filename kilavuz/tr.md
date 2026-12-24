@@ -115,7 +115,9 @@ Program açılışta internetten yeni sürüm olup olmadığına bir kez bakar. 
 - Dinleme ya da Master modu açıksa önce durdurun.
 - Ayarlarınız korunur.
 - Program yazılamayan bir klasördeyse sürüm sayfası tarayıcıda açılır; yeni zip'i oradan indirin.
-- Masaüstü kısayolu eski exe'yi gösteriyorsa yeni exe için kısayolu yeniden oluşturun (dosya adında sürüm numarası var).
+- Üstteki **Güncellemeleri denetle** düğmesi istediğiniz an bakar; yeni sürüm yoksa ya da internete ulaşılamazsa bunu söyler.
+- Üstteki **Masaüstüne kısayol oluştur** düğmesi masaüstüne "Technoscope PTP Monitor" kısayolunu koyar. Güncellemeden sonra kısayol kendiliğinden yeni sürümü açar.
+
 ## Sorunlar {#sorunlar}
 
 - **Hiç mesaj gelmiyor:** Doğru kart mı seçili? Switch'te IGMP snooping varsa bir querier açık mı? PTP başka bir VLAN'da mı? Güvenlik duvarı kuralı eklendi mi (program yönetici olarak açılmalı)?
