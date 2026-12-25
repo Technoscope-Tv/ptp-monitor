@@ -115,8 +115,8 @@ When it starts, the program checks once on the internet whether a new version ex
 - If listening or Master mode is on, stop it first.
 - Your settings are kept.
 - If the program is in a folder it cannot write to, the release page opens in your browser; download the new zip there.
-- The **Check for updates** button at the top checks at any time and tells you if there is no new version or no connection.
-- The **Create desktop shortcut** button at the top puts a "Technoscope PTP Monitor" shortcut on the desktop. After an update it opens the new version by itself.
+- The **Check for updates** link at the top right checks at any time and tells you if there is no new version or no connection.
+- The **Create desktop shortcut** button at the bottom right puts a "Technoscope PTP Monitor" shortcut on the desktop. After an update it opens the new version by itself.
 
 ## Troubleshooting {#sorunlar}
 

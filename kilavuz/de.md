@@ -115,8 +115,8 @@ Beim Start prüft das Programm einmal im Internet, ob es eine neue Version gibt.
 - Läuft das Mithören oder der Master-Modus, zuerst stoppen.
 - Ihre Einstellungen bleiben erhalten.
 - Liegt das Programm in einem Ordner ohne Schreibrecht, öffnet sich die Release-Seite im Browser; dort die neue Zip-Datei laden.
-- Die Schaltfläche **Nach Updates suchen** oben prüft jederzeit und meldet auch, wenn es keine neue Version oder keine Verbindung gibt.
-- Die Schaltfläche **Desktop-Verknüpfung** oben legt "Technoscope PTP Monitor" auf den Desktop. Nach einem Update öffnet sie von selbst die neue Version.
+- Der Link **Nach Updates suchen** oben rechts prüft jederzeit und meldet auch, wenn es keine neue Version oder keine Verbindung gibt.
+- Die Schaltfläche **Desktop-Verknüpfung** unten rechts legt "Technoscope PTP Monitor" auf den Desktop. Nach einem Update öffnet sie von selbst die neue Version.
 
 ## Fehlersuche {#sorunlar}
 

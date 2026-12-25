@@ -26,8 +26,8 @@ using System.Windows.Forms;
 [assembly: AssemblyCompany("Kamil Özgen · Technoscope")]
 [assembly: AssemblyCopyright("© 2026 Kamil Özgen · Technoscope")]
 [assembly: AssemblyDescription("PTP (IEEE 1588) izleme aracı: ST 2110, AES67, Dante")]
-[assembly: AssemblyVersion("1.5.0.0")]
-[assembly: AssemblyFileVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.6.0.0")]
+[assembly: AssemblyFileVersion("1.6.0.0")]
 
 namespace Technoscope
 {
@@ -1816,7 +1816,7 @@ namespace Technoscope
             catch { } // İnternet yoksa sessizce geç
         }
 
-        // Başlıktaki "Güncellemeleri denetle" düğmesi: hemen bakar ve sonucu her durumda söyler.
+        // Başlıktaki "Güncellemeleri denetle" bağlantısı: hemen bakar ve sonucu her durumda söyler.
         public static void Denetle(Form f, Control lnk, Func<bool> mesgul, string baslik, string mesgulYazi)
         {
             if (indiriliyor || TestModu()) return;
@@ -2313,34 +2313,12 @@ namespace Technoscope
             header.Controls.Add(btnYardim);
             KeyPreview = true;
             KeyDown += (o, e) => { if (e.KeyCode == Keys.F1) { e.Handled = true; KilavuzForm.Goster(null); } };
-            SosyalEkle(header, 870);
+            SosyalEkle(header, 870, () => Iz != null || Mas != null);
             header.Controls.Add(new Label { Text = Dil.T("PTP Monitor", "PTP Monitor", "PTP-Monitor"), Location = new Point(126, 22), AutoSize = true, ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 20f), BackColor = Koyu });
             header.Controls.Add(new Label { Text = Dil.T("Ağdaki PTP saatlerini izler · ST 2110, AES67, Dante", "Monitors the PTP clocks on the network · ST 2110, AES67, Dante", "Überwacht die PTP-Uhren im Netz · ST 2110, AES67, Dante"), Location = new Point(129, 64), AutoSize = true, ForeColor = AcikMavi, Font = new Font("Segoe UI", 10.5f), BackColor = Koyu });
             var lblBy = new Label { Text = "by Kamil Özgen  ·  Technoscope  ·  v" + Assembly.GetExecutingAssembly().GetName().Version.ToString(2), Location = new Point(129, 86), AutoSize = true, ForeColor = Color.FromArgb(120, 140, 170), Font = new Font("Segoe UI", 9f), BackColor = Koyu };
             header.Controls.Add(lblBy);
-            string once = Dil.T("Güncellemeden önce dinlemeyi ve Master modunu durdurun.", "Stop listening and Master mode before updating.", "Vor dem Aktualisieren bitte Mithören und Master-Modus stoppen.");
-            Guncelleme.Bagla(this, lblBy, () => Iz != null || Mas != null, Baslik, once);
-
-            var ipucuUst = new ToolTip();
-            var btnDenetle = BaslikDugmesi(Dil.T("Güncellemeleri denetle", "Check for updates", "Nach Updates suchen"), 626, 160);
-            ipucuUst.SetToolTip(btnDenetle, Dil.T("GitHub'da yeni sürüm var mı bakar", "Checks GitHub for a new version", "Sucht auf GitHub nach einer neuen Version"));
-            btnDenetle.Click += (o, e) => Guncelleme.Denetle(this, btnDenetle, () => Iz != null || Mas != null, Baslik, once);
-            header.Controls.Add(btnDenetle);
-            var btnKisayol = BaslikDugmesi(Dil.T("Masaüstüne kısayol oluştur", "Create desktop shortcut", "Desktop-Verknüpfung"), 440, 180);
-            ipucuUst.SetToolTip(btnKisayol, Dil.T("Güncellemeden sonra kısayol kendiliğinden yeni sürümü açar.", "After an update the shortcut opens the new version by itself.", "Nach einem Update öffnet die Verknüpfung von selbst die neue Version."));
-            btnKisayol.Click += (o, e) =>
-            {
-                try
-                {
-                    Guncelleme.MasaustuKisayolu();
-                    MessageBox.Show(this, Dil.T("Masaüstüne kısayol kondu: ", "Shortcut placed on the desktop: ", "Verknüpfung auf dem Desktop angelegt: ") + Guncelleme.KisayolAdi, Baslik, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show(this, Dil.T("Kısayol oluşturulamadı:\n", "The shortcut could not be created:\n", "Die Verknüpfung konnte nicht angelegt werden:\n") + (ex.InnerException ?? ex).Message, Baslik, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                }
-            };
-            header.Controls.Add(btnKisayol);
+            Guncelleme.Bagla(this, lblBy, () => Iz != null || Mas != null, Baslik, OnceDurdur);
 
             // ---- Açıklama ----
             Controls.Add(new Label
@@ -2449,7 +2427,22 @@ namespace Technoscope
             // ---- Alt satır ----
             btnExcel.Click += (o, e) => ExceleAktar();
             btnTemizle.Click += (o, e) => { if (Iz != null) { Iz.Temizle(); if (Mas != null) lock (Iz.Kilit) Iz.Saatler[Mas.Kendisi.Anahtar] = Mas.Kendisi; } lv.Items.Clear(); Yenile(); };
-            lblAltDurum = new Label { Location = new Point(16, 711), Size = new Size(948, 20), ForeColor = Color.FromArgb(60, 70, 85) };
+            lblAltDurum = new Label { Location = new Point(16, 711), Size = new Size(724, 20), ForeColor = Color.FromArgb(60, 70, 85) };
+            var btnKisayol = new Button { Text = Dil.T("Masaüstüne kısayol oluştur", "Create desktop shortcut", "Desktop-Verknüpfung"), Location = new Point(748, 708), Size = new Size(220, 25), FlatStyle = FlatStyle.System };
+            new ToolTip().SetToolTip(btnKisayol, Dil.T("Güncellemeden sonra kısayol kendiliğinden yeni sürümü açar.", "After an update the shortcut opens the new version by itself.", "Nach einem Update öffnet die Verknüpfung von selbst die neue Version."));
+            btnKisayol.Click += (o, e) =>
+            {
+                try
+                {
+                    Guncelleme.MasaustuKisayolu();
+                    lblAltDurum.Text = Dil.T("Masaüstüne kısayol kondu: ", "Shortcut placed on the desktop: ", "Verknüpfung auf dem Desktop angelegt: ") + Guncelleme.KisayolAdi;
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, Dil.T("Kısayol oluşturulamadı:\n", "The shortcut could not be created:\n", "Die Verknüpfung konnte nicht angelegt werden:\n") + (ex.InnerException ?? ex).Message, Baslik, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            };
+            Controls.Add(btnKisayol);
             Controls.Add(lblAltDurum);
 
             zamanlayici = new System.Windows.Forms.Timer { Interval = 1000 };
@@ -3017,18 +3010,9 @@ namespace Technoscope
         }
 
 
-        static Button BaslikDugmesi(string yazi, int x, int genislik)
-        {
-            var b = new Button
-            {
-                Text = yazi, Location = new Point(x, 12), Size = new Size(genislik, 24), Tag = "sabit", FlatStyle = FlatStyle.Flat, BackColor = Tema.Baslik, ForeColor = Color.White,
-                Cursor = Cursors.Hand, Font = new Font("Segoe UI", 8.5f), TabStop = false
-            };
-            b.FlatAppearance.BorderColor = Color.FromArgb(70, 90, 120);
-            return b;
-        }
+        static string OnceDurdur { get { return Dil.T("Güncellemeden önce dinlemeyi ve Master modunu durdurun.", "Stop listening and Master mode before updating.", "Vor dem Aktualisieren bitte Mithören und Master-Modus stoppen."); } }
 
-        void SosyalEkle(Panel header, int x0)
+        void SosyalEkle(Panel header, int x0, Func<bool> mesgul)
         {
             var ipucu = new ToolTip();
             var liste = new[]
@@ -3056,6 +3040,10 @@ namespace Technoscope
             ipucu.SetToolTip(lnkGit, Dil.T("Yeni sürümler", "New versions", "Neue Versionen"));
             header.Controls.Add(lnkGit);
             lnkGit.Left = lnkMail.Right + 4;
+            var lnkGuncelle = new LinkLabel { Text = Dil.T("Güncellemeleri denetle", "Check for updates", "Nach Updates suchen"), AutoSize = true, Location = new Point(x0, 88), BackColor = Koyu, LinkColor = AcikMavi, ActiveLinkColor = Color.White, LinkBehavior = LinkBehavior.HoverUnderline, Font = new Font("Segoe UI", 9f) };
+            lnkGuncelle.LinkClicked += (o, e) => Guncelleme.Denetle(this, lnkGuncelle, mesgul, Baslik, OnceDurdur);
+            header.Controls.Add(lnkGuncelle);
+            lnkGuncelle.Left = x0 - lnkGuncelle.PreferredWidth - 14;
         }
 
         void MailAc()

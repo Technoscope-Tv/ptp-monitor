@@ -115,8 +115,8 @@ Program açılışta internetten yeni sürüm olup olmadığına bir kez bakar. 
 - Dinleme ya da Master modu açıksa önce durdurun.
 - Ayarlarınız korunur.
 - Program yazılamayan bir klasördeyse sürüm sayfası tarayıcıda açılır; yeni zip'i oradan indirin.
-- Üstteki **Güncellemeleri denetle** düğmesi istediğiniz an bakar; yeni sürüm yoksa ya da internete ulaşılamazsa bunu söyler.
-- Üstteki **Masaüstüne kısayol oluştur** düğmesi masaüstüne "Technoscope PTP Monitor" kısayolunu koyar. Güncellemeden sonra kısayol kendiliğinden yeni sürümü açar.
+- Sağ üstteki **Güncellemeleri denetle** bağlantısı istediğiniz an bakar; yeni sürüm yoksa ya da internete ulaşılamazsa bunu söyler.
+- Sağ alttaki **Masaüstüne kısayol oluştur** düğmesi masaüstüne "Technoscope PTP Monitor" kısayolunu koyar. Güncellemeden sonra kısayol kendiliğinden yeni sürümü açar.
 
 ## Sorunlar {#sorunlar}
 
