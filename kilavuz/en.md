@@ -116,7 +116,9 @@ When it starts, the program checks once on the internet whether a new version ex
 - Your settings are kept.
 - If the program is in a folder it cannot write to, the release page opens in your browser; download the new zip there.
 - The **Check for updates** link at the top right checks at any time and tells you if there is no new version or no connection.
-- The **Create desktop shortcut** button at the bottom right puts a "Technoscope PTP Monitor" shortcut on the desktop. After an update it opens the new version by itself.
+- The **Create desktop shortcut** button at the bottom right puts a "PTP Monitor" shortcut on the desktop. After an update it opens the new version by itself.
+- With **Close button keeps it running next to the clock** ticked, closing the window leaves the program running next to the clock. Click the icon to bring the window back; right-click for **Exit**.
+- **Start with Windows** adds a Task Scheduler entry, so there is no permission prompt at sign-in. With **At Windows start, stay next to the clock** it starts without opening the window. Listening does not start by itself.
 
 ## Troubleshooting {#sorunlar}
 
