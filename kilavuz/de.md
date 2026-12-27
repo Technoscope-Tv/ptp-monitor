@@ -117,6 +117,7 @@ Beim Start prüft das Programm einmal im Internet, ob es eine neue Version gibt.
 - Liegt das Programm in einem Ordner ohne Schreibrecht, öffnet sich die Release-Seite im Browser; dort die neue Zip-Datei laden.
 - Der Link **Nach Updates suchen** oben rechts prüft jederzeit und meldet auch, wenn es keine neue Version oder keine Verbindung gibt.
 - Die Schaltfläche **Desktop-Verknüpfung** unten rechts legt "PTP Monitor" auf den Desktop. Nach einem Update öffnet sie von selbst die neue Version.
+- Das Programm öffnet sich nie zweimal: ein erneuter Klick auf die Verknüpfung holt das offene Fenster nach vorn.
 - Ist **Schließen: neben der Uhr weiterlaufen** angekreuzt, läuft das Programm nach dem Schließen neben der Uhr weiter. Ein Klick auf das Symbol holt das Fenster zurück; Rechtsklick: **Beenden**.
 - **Mit Windows starten** legt eine Aufgabe in der Aufgabenplanung an, daher erscheint beim Anmelden keine Rechteabfrage. Mit **Beim Windows-Start neben der Uhr starten** startet es ohne Fenster. Das Mithören beginnt nicht von selbst.
 

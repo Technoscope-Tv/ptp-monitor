@@ -117,6 +117,7 @@ Program açılışta internetten yeni sürüm olup olmadığına bir kez bakar. 
 - Program yazılamayan bir klasördeyse sürüm sayfası tarayıcıda açılır; yeni zip'i oradan indirin.
 - Sağ üstteki **Güncellemeleri denetle** bağlantısı istediğiniz an bakar; yeni sürüm yoksa ya da internete ulaşılamazsa bunu söyler.
 - Sağ alttaki **Masaüstüne kısayol oluştur** düğmesi masaüstüne "PTP Monitor" kısayolunu koyar. Güncellemeden sonra kısayol kendiliğinden yeni sürümü açar.
+- Program ikinci kez açılmaz: kısayola yeniden basınca açık olan pencere öne gelir.
 - Alttaki **Çarpıya basınca kapanmasın, saatin yanında çalışsın** kutusu seçiliyse pencereyi kapatınca program saatin yanında çalışmaya devam eder. Simgeye tıklayınca pencere gelir; sağ tıkta **Çıkış** vardır.
 - **Windows ile başlat** Görev Zamanlayıcı'ya bir görev ekler; açılışta izin sorusu çıkmaz. **Windows açılışında saatin yanında başlasın** seçiliyse pencere açılmadan başlar. Dinleme kendiliğinden başlamaz.
 

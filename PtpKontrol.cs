@@ -26,8 +26,8 @@ using System.Windows.Forms;
 [assembly: AssemblyCompany("Kamil Özgen · Technoscope")]
 [assembly: AssemblyCopyright("© 2026 Kamil Özgen · Technoscope")]
 [assembly: AssemblyDescription("PTP (IEEE 1588) izleme aracı: ST 2110, AES67, Dante")]
-[assembly: AssemblyVersion("2.0.0.0")]
-[assembly: AssemblyFileVersion("2.0.0.0")]
+[assembly: AssemblyVersion("3.0.0.0")]
+[assembly: AssemblyFileVersion("3.0.0.0")]
 
 namespace Technoscope
 {
@@ -2046,6 +2046,7 @@ namespace Technoscope
         {
             if (args.Length > 0 && args[0] == "--selftest") return KendiniSina(args.Length > 1 ? args[1] : "selftest.txt");
             if (args.Length > 0 && args[0] == "--ekran") return EkranGoruntusu(args);
+            if (args.Length == 0 && AnaForm.OneCagir()) return 0;
             Dil.Yukle(AnaForm.AyarDosyasi);
             if (!IsAdmin())
             {
@@ -2063,8 +2064,7 @@ namespace Technoscope
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Tema.Yukle(AnaForm.AyarDosyasi);
-            // Saatin yanında duran program varsa ikinci bir kopya açılmaz, o öne gelir
-            if (args.Length == 0 && AnaForm.TepsidekiniGoster()) return 0;
+            if (!AnaForm.IlkKopya(args)) return 0;
             Acilista = args.Contains(WindowsBaslat.Arg) && AnaForm.AcilisTepsiOku();
             Guncelleme.KisayoluAdlandir();
             Guncelleme.EskiyiSil();
@@ -2258,6 +2258,11 @@ namespace Technoscope
                 kontrol(AnaForm.TepsiyeGider(CloseReason.UserClosing, true, false, false) && !AnaForm.TepsiyeGider(CloseReason.UserClosing, false, false, false)
                     && !AnaForm.TepsiyeGider(CloseReason.WindowsShutDown, true, false, false) && !AnaForm.TepsiyeGider(CloseReason.ApplicationExitCall, true, false, false)
                     && !AnaForm.TepsiyeGider(CloseReason.UserClosing, true, true, false) && !AnaForm.TepsiyeGider(CloseReason.UserClosing, true, false, true), "Çarpı yalnız seçiliyse saatin yanına küçültür");
+                if (Environment.OSVersion.Platform == PlatformID.Win32NT)
+                {
+                    string tek = "TechnoscopePtpMonitor.Test." + Guid.NewGuid().ToString("N");
+                    kontrol(!AnaForm.OneCagir(tek) && AnaForm.TekKopyaAl(tek) && !AnaForm.TekKopyaAl(tek) && AnaForm.OneCagir(tek), "İkinci kopya anlaşılır ve açık olan çağrılır");
+                }
                 if (Environment.OSVersion.Platform == PlatformID.Win32NT && IsAdmin())
                 {
                     string ad = WindowsBaslat.Ad;
@@ -2333,8 +2338,7 @@ namespace Technoscope
 
         public static bool Demo; // ekran görüntüsü için örnek veri
         bool tepsiAcik, acilisTepsi, cikiliyor;
-        NotifyIcon tepsi; EventWaitHandle goster; System.Windows.Forms.Timer gosterSaat;
-        const string GosterAdi = "TechnoscopePtpMonitor.Goster";
+        NotifyIcon tepsi;
 
         // Yalnız kullanıcının çarpısı küçültür: güncelleme, Windows'un kapanması ve dil / tema yenilemesi kapatır
         internal static bool TepsiyeGider(CloseReason neden, bool secili, bool yeniliyor, bool cikis) { return secili && neden == CloseReason.UserClosing && !yeniliyor && !cikis; }
@@ -2350,17 +2354,10 @@ namespace Technoscope
                 tepsi = new NotifyIcon { Icon = Icon ?? SystemIcons.Application, Text = Baslik, ContextMenuStrip = menu, Visible = true };
                 tepsi.MouseClick += (o, e) => { if (e.Button == MouseButtons.Left) AnaGoster(); };
             }
-            if (goster != null) return;
-            goster = new EventWaitHandle(false, EventResetMode.AutoReset, GosterAdi);
-            gosterSaat = new System.Windows.Forms.Timer { Interval = 300 };
-            gosterSaat.Tick += (o, e) => { if (goster != null && goster.WaitOne(0)) AnaGoster(); };
-            gosterSaat.Start();
         }
 
         void TepsiKaldir()
         {
-            if (gosterSaat != null) { gosterSaat.Dispose(); gosterSaat = null; }
-            if (goster != null) { goster.Close(); goster = null; }
             if (tepsi == null) return;
             var menu = tepsi.ContextMenuStrip; tepsi.Visible = false; tepsi.Dispose(); tepsi = null;
             if (menu != null && IsHandleCreated && !IsDisposed) BeginInvoke((Action)menu.Dispose);   // menü kendi tıklaması bitmeden atılmasın
@@ -2372,10 +2369,63 @@ namespace Technoscope
             Activate(); TepsiKaldir();
         }
 
-        internal static bool TepsidekiniGoster()
+        // Tek kopya: ilk açılan program işareti tutar; sonradan açılan, onu öne çağırıp kapanır
+        const string TekKopyaAdi = "TechnoscopePtpMonitor.TekKopya";
+        static EventWaitHandle tekKopya;
+        [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int islem);
+
+        internal static bool TekKopyaAl(string ad)
         {
-            try { using (var h = EventWaitHandle.OpenExisting(GosterAdi)) h.Set(); return true; }
+            bool ilk;
+            EventWaitHandle h;
+            if (Environment.OSVersion.Platform == PlatformID.Win32NT)
+            {
+                // Program yönetici olarak çalışır; kısayola basan yetkisiz süreç de işaret verebilsin diye kullanıcıya izin verilir
+                var izin = new System.Security.AccessControl.EventWaitHandleSecurity();
+                izin.AddAccessRule(new System.Security.AccessControl.EventWaitHandleAccessRule(WindowsIdentity.GetCurrent().User,
+                    System.Security.AccessControl.EventWaitHandleRights.FullControl, System.Security.AccessControl.AccessControlType.Allow));
+                h = new EventWaitHandle(false, EventResetMode.AutoReset, ad, out ilk, izin);
+            }
+            else h = new EventWaitHandle(false, EventResetMode.AutoReset, ad, out ilk);
+            if (ilk) tekKopya = h; else h.Close();
+            return ilk;
+        }
+
+        // Çalışan programı öne çağırır; program yoksa false
+        internal static bool OneCagir(string ad = TekKopyaAdi)
+        {
+            try
+            {
+                using (var h = EventWaitHandle.OpenExisting(ad))
+                {
+                    try { AllowSetForegroundWindow(-1); } catch { }
+                    h.Set();
+                }
+                return true;
+            }
             catch { return false; }
+        }
+
+        // false dönerse ikinci kopyadır, kapanmalıdır. Güncellemenin açtığı yeni sürüm her zaman devam eder.
+        internal static bool IlkKopya(string[] args)
+        {
+            try
+            {
+                if (TekKopyaAl(TekKopyaAdi)) return true;
+                if (args.Contains("--eskisini-sil")) { tekKopya = EventWaitHandle.OpenExisting(TekKopyaAdi); return true; }
+                if (args.Length == 0) OneCagir();
+                return false;
+            }
+            catch { return true; }
+        }
+
+        void TekKopyaBekle()
+        {
+            if (tekKopya == null) return;
+            var saat = new System.Windows.Forms.Timer { Interval = 300 };
+            saat.Tick += (o, e) => { if (tekKopya.WaitOne(0)) AnaGoster(); };
+            FormClosed += (o, e) => saat.Dispose();
+            saat.Start();
         }
 
         internal static bool AcilisTepsiOku()
@@ -2416,6 +2466,7 @@ namespace Technoscope
         public AnaForm()
         {
             Text = Baslik;
+            TekKopyaBekle();
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             if (Program.SonKonum.HasValue) { StartPosition = FormStartPosition.Manual; Location = Program.SonKonum.Value; }
