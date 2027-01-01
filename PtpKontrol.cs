@@ -26,8 +26,8 @@ using System.Windows.Forms;
 [assembly: AssemblyCompany("Kamil Özgen · Technoscope")]
 [assembly: AssemblyCopyright("© 2026 Kamil Özgen · Technoscope")]
 [assembly: AssemblyDescription("PTP (IEEE 1588) izleme aracı: ST 2110, AES67, Dante")]
-[assembly: AssemblyVersion("3.0.0.0")]
-[assembly: AssemblyFileVersion("3.0.0.0")]
+[assembly: AssemblyVersion("4.0.0.0")]
+[assembly: AssemblyFileVersion("4.0.0.0")]
 
 namespace Technoscope
 {
@@ -625,6 +625,7 @@ namespace Technoscope
         long oncSync, oncDelay, oncAnn;
         public double? PtpFarkSn;               // PTP (UTC'ye çevrilmiş) − PC saati, yaklaşık
         public DateTime? PtpZaman;
+        public DateTime FarkZamani;              // yakl. farkın en son hesaplandığı an
         public double JitterMs = -1;            // Sync varış aralıklarının sapması (yaklaşık)
         DateTime sonSyncVaris;
         double jOrt, jKare; int jSay;
@@ -829,7 +830,7 @@ namespace Technoscope
             double utcFark = 0;
             if (s.Surum == 2) utcFark = (s.SonAnnounce != null && s.SonAnnounce.UtcFark != int.MinValue) ? s.SonAnnounce.UtcFark : 37;
             double ptpUtc = m.Saniye + m.Nano / 1e9 - utcFark;
-            s.PtpFarkSn = ptpUtc - Zaman.Unix(t);
+            s.PtpFarkSn = ptpUtc - Zaman.Unix(t); s.FarkZamani = t;
             try { s.PtpZaman = Zaman.Epoch.AddSeconds(Math.Max(0, Math.Min(ptpUtc, 253402300799))); } catch { s.PtpZaman = null; }
         }
 
@@ -1161,6 +1162,55 @@ namespace Technoscope
     // ================= Kayıt (uzun süreli izleme) =================
     // Seçilen süre boyunca olayları, uyarıları ve belli aralıklarla grandmaster özetini kaydeder.
     // Metin log canlı yazılır (program kapanırsa da kalır); Excel dosyası kayıt bitince yazılır.
+    // Seçilen (BMCA'ya göre en iyi) grandmaster'ın alan başına takibi: değişince önceki ve sonraki yaklaşık farkla bildirir
+    class GmTakip
+    {
+        class Durum { public string Gm, Fark, EskiGm, EskiFark; public DateTime Ilk, Degisti; public bool Bekliyor; }
+        public class Degisim { public string Alan, Metin; }
+        readonly Dictionary<string, Durum> alanlar = new Dictionary<string, Durum>();
+
+        public void Temizle() { alanlar.Clear(); }
+
+        // "min"den eski bir hesap yeni grandmaster'ın farkı sayılmaz
+        static string Fark(PtpSaat s, DateTime min)
+        {
+            if (!s.PtpFarkSn.HasValue || s.BuPc || s.FarkZamani < min) return null;
+            return s.PtpZaman.HasValue && s.PtpZaman.Value.Year < 2000 ? "1970" : Degerlendirme.FarkYazi(s.PtpFarkSn.Value);
+        }
+
+        static Degisim Yaz(string alan, Durum d, string sonra)
+        {
+            d.Bekliyor = false;
+            return new Degisim { Alan = alan, Metin = Dil.T("Seçilen grandmaster değişti: ", "Selected grandmaster changed: ", "Gewählter Grandmaster gewechselt: ") + d.EskiGm + " → " + d.Gm + " · " + alan +
+                Dil.T(" · fark: önce ", " · offset: before ", " · Abw.: vorher ") + (d.EskiFark ?? "—") + Dil.T(" / sonra ", " / after ", " / nachher ") + (sonra ?? "—") };
+        }
+
+        public List<Degisim> Bak(List<AlanOzet> ozet, DateTime t)
+        {
+            var r = new List<Degisim>();
+            foreach (var o in ozet)
+            {
+                // Master yokken son seçilen hatırlanır; yerine başkası gelince değişim sayılır
+                if (o.Masterlar.Count == 0 || o.EnIyi == null || o.EnIyi.SonAnnounce == null) continue;
+                string gm = o.EnIyi.SonAnnounce.GmId;
+                Durum d;
+                if (!alanlar.TryGetValue(o.Alan, out d)) { alanlar[o.Alan] = new Durum { Gm = gm, Ilk = t, Fark = Fark(o.EnIyi, DateTime.MinValue) }; continue; }
+                if (gm != d.Gm)
+                {
+                    if (d.Bekliyor) r.Add(Yaz(o.Alan, d, null));
+                    // İlk saniyelerde master'lar sırayla duyulur; bu bir değişim değildir
+                    if ((t - d.Ilk).TotalSeconds >= 3) { d.EskiGm = d.Gm; d.EskiFark = d.Fark; d.Degisti = t; d.Bekliyor = true; }
+                    d.Gm = gm; d.Fark = null;
+                }
+                var f = Fark(o.EnIyi, d.Bekliyor ? d.Degisti.AddSeconds(-2) : DateTime.MinValue);
+                if (f != null) d.Fark = f;
+                // Yeni grandmaster'ın farkı henüz hesaplanmadıysa en çok 3 saniye beklenir
+                if (d.Bekliyor && (f != null || (t - d.Degisti).TotalSeconds >= 3)) r.Add(Yaz(o.Alan, d, f));
+            }
+            return r;
+        }
+    }
+
     class Kayitci
     {
         public DateTime Baslangic;           // yerel saat
@@ -1175,6 +1225,8 @@ namespace Technoscope
         public int UyariSayisi, SorunSayisi;
         StreamWriter log;
         DateTime sonOrnek = DateTime.MinValue;
+        readonly HashSet<string> gmDegisen = new HashSet<string>();
+        public void GmDegisti(string alan) { gmDegisen.Add(alan); }   // sonraki Tik, aralığı beklemeden satır ekler
         readonly Dictionary<string, Uyari> aktif = new Dictionary<string, Uyari>();
         readonly Dictionary<string, AlanIstatistik> istat = new Dictionary<string, AlanIstatistik>();
 
@@ -1264,12 +1316,14 @@ namespace Technoscope
                 if (e.PtpFarkSn.HasValue && !(e.PtpZaman.HasValue && e.PtpZaman.Value.Year < 2000)) { a.FarkMin = Math.Min(a.FarkMin, e.PtpFarkSn.Value); a.FarkMax = Math.Max(a.FarkMax, e.PtpFarkSn.Value); }
             }
 
-            if (sonOrnek != DateTime.MinValue && (t - sonOrnek).TotalSeconds < AralikSn - 0.05) return;
-            sonOrnek = t;
+            bool aralik = sonOrnek == DateTime.MinValue || (t - sonOrnek).TotalSeconds >= AralikSn - 0.05;
+            if (!aralik && gmDegisen.Count == 0) return;
+            if (aralik) sonOrnek = t;
             int enKotu = uyarilar.Count == 0 ? -1 : uyarilar.Max(x => x.Seviye);
             string durum = enKotu == 2 ? Dil.T("Sorun", "Problem", "Problem") : enKotu == 1 ? Dil.T("Dikkat", "Warning", "Achtung") : "OK";
             if (ozet.Count == 0)
             {
+                gmDegisen.Clear();
                 Ornekler.Add(new[] { t.ToString("yyyy-MM-dd HH:mm:ss"), "—", "", "", "", "", "", "", "", "", "", "", "0", "0", toplam.ToString(), durum });
                 OrnekStil.Add(enKotu == 2 ? 3 : 0);
                 Yaz(t, Dil.T("ÖZET", "SUMMARY", "ÜBERSICHT"), Dil.T("PTP yok", "No PTP", "Kein PTP") + " · " + toplam + Dil.T(" mesaj", " messages", " Nachrichten"));
@@ -1277,6 +1331,8 @@ namespace Technoscope
             }
             foreach (var o in ozet)
             {
+                bool degisti = gmDegisen.Contains(o.Alan);
+                if (!aralik && !degisti) continue;
                 var e = o.EnIyi; var a = e == null ? null : e.SonAnnounce;
                 bool master = o.Masterlar.Count > 0;
                 string fark = e != null && e.PtpFarkSn.HasValue ? (e.PtpZaman.HasValue && e.PtpZaman.Value.Year < 2000 ? "1970" : Degerlendirme.FarkYazi(e.PtpFarkSn.Value)) : "";
@@ -1293,11 +1349,18 @@ namespace Technoscope
                     o.Masterlar.Count.ToString(), o.Istemci.ToString(), toplam.ToString(),
                     !master ? Dil.T("Master yok", "No master", "Kein Master") : o.Masterlar.Select(x => x.SonAnnounce.GmId).Distinct().Count() > 1 ? Dil.T("Çakışma", "Conflict", "Konflikt") : durum
                 };
+                int stil = !master || satir[15] == Dil.T("Çakışma", "Conflict", "Konflikt") ? 3 : enKotu == 1 ? 7 : 0;
+                if (degisti)
+                {
+                    satir[15] = Dil.T("GM değişti", "GM changed", "GM gewechselt") + (satir[15] == "OK" ? "" : " · " + satir[15]);
+                    stil = 6;   // mavi satır
+                }
                 Ornekler.Add(satir);
-                OrnekStil.Add(!master || satir[15] == Dil.T("Çakışma", "Conflict", "Konflikt") ? 3 : enKotu == 1 ? 7 : 0);
+                OrnekStil.Add(stil);
                 Yaz(t, Dil.T("ÖZET", "SUMMARY", "ÜBERSICHT"), o.Alan + " · GM " + satir[3] + " (" + satir[4] + ") · P1/P2 " + satir[5] + " · class " + (satir[6] == "" ? "—" : satir[6]) + " · Sync " + (satir[8] == "" ? "—" : satir[8] + "/s") + " · " +
                     Dil.T("fark ", "offset ", "Abw. ") + (fark == "" ? "—" : fark) + " · jitter " + (satir[11] == "" ? "—" : satir[11] + " ms") + " · " + o.Masterlar.Count + " master · " + o.Istemci + Dil.T(" istemci", " clients", " Clients") + " · " + satir[15]);
             }
+            gmDegisen.Clear();
         }
 
         // Kaydı kapatır, Excel'i yazar; oluşan dosyaları döndürür
@@ -2192,6 +2255,37 @@ namespace Technoscope
                 kontrol(mas.Pasif, "Daha iyi master görülünce pasife geçer");
                 mas.Durdur(); mi.Durdur();
 
+                // Seçilen grandmaster değişimi
+                {
+                    var gt = new GmTakip(); var g0 = Zaman.Simdi();
+                    Func<string, double, DateTime, List<AlanOzet>> oz1 = (gm, fark, an) =>
+                    {
+                        var an1 = Ptp.Coz(Ptp.AnnounceYap(0, Hex(gm), 1, 1, 128, 6, 0x21, 100, 128, 37, 0x20), 64);
+                        var sa = new PtpSaat { SonAnnounce = an1, PtpFarkSn = fark, FarkZamani = an };
+                        var o = new AlanOzet { Alan = "d0", EnIyi = sa }; o.Masterlar.Add(sa);
+                        return new List<AlanOzet> { o };
+                    };
+                    bool ilk = gt.Bak(oz1("0000000000000001", 0.0004, g0), g0).Count == 0 && gt.Bak(oz1("0000000000000002", 0.0004, g0), g0.AddSeconds(1)).Count == 0;
+                    kontrol(ilk, "İlk saniyelerdeki master sırası değişim sayılmaz");
+                    gt.Bak(new List<AlanOzet> { new AlanOzet { Alan = "d0" } }, g0.AddSeconds(8));
+                    // yeni grandmaster'ın eski (bayat) farkı kullanılmaz, yenisi beklenir
+                    bool bekler = gt.Bak(oz1("0000000000000003", 0.5, g0), g0.AddSeconds(10)).Count == 0;
+                    var dg = gt.Bak(oz1("0000000000000003", 0.012, g0.AddSeconds(11)), g0.AddSeconds(11));
+                    kontrol(bekler && dg.Count == 1 && dg[0].Metin.Contains("00:00:00:00:00:00:00:02 → 00:00:00:00:00:00:00:03") && dg[0].Metin.Contains(Degerlendirme.FarkYazi(0.0004)) && dg[0].Metin.Contains(Degerlendirme.FarkYazi(0.012)), "GM değişimi: önceki ve sonraki farkla bir kez bildirilir");
+                    kontrol(gt.Bak(oz1("0000000000000003", 0.012, g0.AddSeconds(12)), g0.AddSeconds(12)).Count == 0, "Aynı GM: yeni bildirim yok");
+
+                    var ky = new Kayitci { AralikSn = 60, Excel = false, Metin = false, Klasor = Path.GetTempPath(), KartBilgi = "Test" };
+                    var ky0 = new DateTime(2027, 1, 1, 10, 0, 0);
+                    var ozt = oz1("0000000000000003", 0.012, g0);
+                    ky.Baslat(ky0);
+                    ky.Tik(ky0, ozt, new List<Uyari>(), 1, 1);
+                    ky.GmDegisti("d0");
+                    ky.Tik(ky0.AddSeconds(5), ozt, new List<Uyari>(), 2, 1);
+                    ky.Tik(ky0.AddSeconds(6), ozt, new List<Uyari>(), 3, 1);
+                    ky.Tik(ky0.AddSeconds(60), ozt, new List<Uyari>(), 4, 1);
+                    kontrol(ky.Ornekler.Count == 3 && ky.Ornekler[1][15] == Dil.T("GM değişti", "GM changed", "GM gewechselt") && ky.OrnekStil[1] == 6, "Zaman çizelgesi: değişim anında renkli satır, aralık bozulmaz");
+                }
+
                 // Excel: çok sütun ve çok sayfa
                 kontrol(Excel.Sutun(0) == "A" && Excel.Sutun(11) == "L" && Excel.Sutun(25) == "Z" && Excel.Sutun(26) == "AA" && Excel.Sutun(701) == "ZZ", "Excel sütun harfleri");
                 string gk = Path.Combine(Path.GetTempPath(), "ptp_test_" + Guid.NewGuid().ToString("N"));
@@ -2453,6 +2547,7 @@ namespace Technoscope
         CheckBox chkPaylas;
         Button btnBaslat, btnYenile, btnExcel, btnTemizle, btnMaster, btnKayit;
         Kayitci kayit;
+        readonly GmTakip gmTakip = new GmTakip();
         int kSure = 15, kAralik = 10;
         bool kExcel = true, kMetin = true, kAc = true, kapaniyor;
         string kKlasor = "";
@@ -2645,7 +2740,7 @@ namespace Technoscope
 
             // ---- Alt satır ----
             btnExcel.Click += (o, e) => ExceleAktar();
-            btnTemizle.Click += (o, e) => { if (Iz != null) { Iz.Temizle(); if (Mas != null) lock (Iz.Kilit) Iz.Saatler[Mas.Kendisi.Anahtar] = Mas.Kendisi; } lv.Items.Clear(); Yenile(); };
+            btnTemizle.Click += (o, e) => { if (Iz != null) { Iz.Temizle(); gmTakip.Temizle(); if (Mas != null) lock (Iz.Kilit) Iz.Saatler[Mas.Kendisi.Anahtar] = Mas.Kendisi; } lv.Items.Clear(); Yenile(); };
             lblAltDurum = new Label { Location = new Point(16, 711), Size = new Size(724, 20), ForeColor = Color.FromArgb(60, 70, 85) };
             var btnKisayol = new Button { Text = Dil.T("Masaüstüne kısayol oluştur", "Create desktop shortcut", "Desktop-Verknüpfung"), Location = new Point(748, 708), Size = new Size(220, 25), FlatStyle = FlatStyle.System };
             new ToolTip().SetToolTip(btnKisayol, Dil.T("Güncellemeden sonra kısayol kendiliğinden yeni sürümü açar.", "After an update the shortcut opens the new version by itself.", "Nach einem Update öffnet die Verknüpfung von selbst die neue Version."));
@@ -2826,6 +2921,7 @@ namespace Technoscope
             if (Mas != null) MasterDurdur();
             zamanlayici.Stop();
             if (Iz != null) { Iz.Durdur(); Iz = null; }
+            gmTakip.Temizle();
             KuralAyarla(false);
             btnBaslat.Text = Dil.T("▶ Dinlemeyi başlat", "▶ Start listening", "▶ Mithören starten"); btnBaslat.BackColor = Mavi;
             cmbKart.Enabled = btnYenile.Enabled = chkPaylas.Enabled = true;
@@ -2889,6 +2985,11 @@ namespace Technoscope
             var ozetler = Degerlendirme.Ozetler(liste, zs);
             var uyarilar = Degerlendirme.Uyarilar(liste, zs, Iz.Toplam, (simdi - basladi).TotalSeconds);
             Goster(liste, ozetler, uyarilar, zs);
+            foreach (var d in gmTakip.Bak(ozetler, zs))
+            {
+                LogYaz(d.Metin);   // günlük, .log ve Excel "Olaylar" sayfası
+                if (kayit != null) kayit.GmDegisti(d.Alan);
+            }
             if (kayit != null)
             {
                 var yerel = DateTime.Now;

@@ -86,6 +86,7 @@ Watches the network for a set time and saves the result to files: e.g. 15 minute
 | Events | Event log, when warnings started and cleared |
 | Devices | All PTP devices seen during the log, first / last seen and message counts |
 
+- When the selected grandmaster changes, the event log gets "Selected grandmaster changed: old → new, offset: before / after"; while logging it also goes to the .log and Excel files and a blue row is added to the Timeline. The line is written within 3 seconds.
 - A warning whose numbers change (e.g. Sync rate) counts as one warning; only its start and end are written.
 - Default folder: **Documents\Technoscope\PTP Logs**. The file name contains the start time (e.g. `PTP_log_2026-12-14_101500.xlsx`).
 - For long logs (hours) choose an interval of 10 s or more to keep the Excel file small.

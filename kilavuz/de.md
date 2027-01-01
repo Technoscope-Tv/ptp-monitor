@@ -86,6 +86,7 @@ Das wahrscheinliche Profil ergibt sich aus Domain und Nachrichtenintervallen: Do
 | Ereignisse | Ereignisprotokoll, Beginn und Ende der Warnungen |
 | Geräte | Alle während des Protokolls gesehenen PTP-Geräte, zuerst / zuletzt gesehen und Nachrichtenzahlen |
 
+- Wechselt der gewählte Grandmaster, steht im Ereignisprotokoll "Gewählter Grandmaster gewechselt: alt → neu, Abw.: vorher / nachher"; während einer Aufzeichnung auch in .log und Excel, und im Zeitverlauf kommt eine blaue Zeile dazu. Die Zeile erscheint spätestens nach 3 Sekunden.
 - Ändern sich nur Zahlen in einer Warnung (z. B. Sync-Rate), zählt sie als eine Warnung; nur Beginn und Ende werden geschrieben.
 - Standardordner: **Dokumente\Technoscope\PTP-Protokolle**. Der Dateiname enthält die Startzeit (z. B. `PTP_Protokoll_2026-12-14_101500.xlsx`).
 - Bei langen Protokollen (Stunden) ein Intervall von 10 s oder mehr wählen, damit die Excel-Datei klein bleibt.

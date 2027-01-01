@@ -86,6 +86,7 @@ Ağı belli bir süre izleyip sonucu dosyaya kaydeder: ör. 15 dakika, 1 saat ya
 | Olaylar | Olay günlüğü, uyarıların başladığı ve bittiği anlar |
 | Cihazlar | Kayıt boyunca görülen bütün PTP cihazları, ilk / son görülme zamanı ve mesaj sayıları |
 
+- Seçilen grandmaster değişince olay günlüğüne "Seçilen grandmaster değişti: eski → yeni, fark: önce / sonra" satırı yazılır; kayıt açıksa .log ve Excel'e de geçer, Zaman çizelgesine o an mavi bir satır eklenir. Satır en geç 3 saniye içinde yazılır.
 - Aynı uyarı içindeki sayılar değişse de (ör. Sync hızı) tek uyarı sayılır; sadece başladığı ve bittiği an yazılır.
 - Varsayılan klasör: **Belgeler\Technoscope\PTP Kayıtları**. Dosya adı başlangıç zamanını içerir (ör. `PTP_kayit_2026-12-14_101500.xlsx`).
 - Uzun kayıtlarda (saatler) özet aralığını 10 sn ya da daha uzun seçin; Excel dosyası küçük kalır.
